@@ -1,9 +1,26 @@
 ---
 name: sync-curated-content
-description: Controla o serviço de conteúdo curado que roda na VPS nova (container `sync-raindrop`) — puxa itens salvos no Raindrop, captura e destila automaticamente no vault (raw/curated/ + claims na wiki). Raindrop é a fonte atual; fontes seguidas (newsletters, canais, criadores) estão em design. Use SEMPRE que o usuário disser "sync raindrop", "sync curated", "curated content", "conteúdo curado", "status do raindrop", "o que entrou na wiki", "retry raindrop", "undo lote", "backfill raindrop", ou pedir para checar/forçar/reprocessar/desfazer a sincronização de conteúdo curado.
+description: Controla o serviço de conteúdo curado (container `sync-raindrop` na VPS): sync raindrop, status, retry, undo e backfill do que entra na wiki.
+metadata:
+  author: Lucas Saldanha Werneck <lucas@2olhares.com>
+  tags: [raindrop, curated-content, wiki, vault, vps]
 ---
 
 # sync-curated-content
+
+## Purpose
+
+Controlar, pelo chat, o serviço que transforma os itens salvos no Raindrop em conhecimento no vault: ver o status, forçar uma rodada, reprocessar um item, desfazer um lote e varrer o histórico.
+
+## When to use
+
+Use SEMPRE que o usuário disser "sync raindrop", "sync curated", "curated content", "conteúdo curado", "status do raindrop", "o que entrou na wiki", "retry raindrop", "undo lote", "backfill raindrop", ou pedir para checar, forçar, reprocessar ou desfazer a sincronização de conteúdo curado.
+
+## Prerequisites
+
+- Acesso SSH à VPS pelo alias `nova` (`ssh nova` funciona sem senha).
+- Container `sync-raindrop` rodando em `/opt/sync-raindrop/app`, com os segredos em `/secrets/.env` (ver `.env.example`).
+- Para o `backfill` sem `--dry-run`: poder parar e subir o serviço com `docker compose`.
 
 Nome anterior: `sync-raindrop` (renomeada em 2026-09-16; Raindrop passou a ser uma fonte entre outras). O container na VPS continua chamado `sync-raindrop`.
 
@@ -30,6 +47,17 @@ As aspas duplas de fora são obrigatórias. O SSH junta os argumentos e o shell 
 
 Comando ou flag fora desta lista (ex.: `--bare`) dá erro, sem fallback silencioso. `run` e `once` também existem, mas são do próprio serviço (o loop do container e uma rodada síncrona de debug) — o serviço já roda em loop, não chame no dia a dia.
 
+## Scripts
+
+| Script | Onde roda | Para que serve |
+|---|---|---|
+| `bin/sync.py` | container | CLI do serviço: `status`, `now`, `retry`, `recapture`, `undo`, `backfill`, `run`, `once` |
+| `bin/sync.sh` | container | atalho que só chama `bin/sync.py` com os mesmos argumentos |
+| `deploy.sh` | Mac | envia o código para `/opt/sync-raindrop/app` na VPS (rsync) e sobe o container |
+| `host/health-stale.sh` | VPS (cron) | grava `ok:false` no `health.json` público se ele parar de ser atualizado (mais de 20 min) |
+| `host/teto.sh` | VPS | muda só `MAX_BATCHES_PER_DAY` no `.env` (`teto <N>`) ou volta ao valor anterior (`restaura`) |
+| `hooks/curated-suggest.sh` | Mac | hook do Claude Code: sugere itens do catálogo relevantes ao prompt |
+
 ## Como usar
 
 1. Rode o comando pedido via SSH.
@@ -42,3 +70,29 @@ Comando ou flag fora desta lista (ex.: `--bare`) dá erro, sem fallback silencio
 
 - **Nunca editar arquivos em `raw/curated/`** — é saída automática do serviço; edição manual quebra o rastreamento de versão dele. Se algo estiver errado, use `retry` ou `undo`, não edite na mão.
 - **Nunca rodar duas instâncias do serviço** — ele já roda como container único na VPS; não subir uma segunda cópia local ou remota.
+
+## Error handling and validation
+
+- Argumento inválido é recusado antes de rodar: `retry` e `recapture` exigem id numérico, `undo` exige o `run_id` do lote; comando ou flag desconhecido dá erro, sem fallback.
+- Antes de `backfill` sem `--dry-run`, rode com `--dry-run` para ver a contagem de itens.
+- Depois de qualquer comando, confira o resultado com `status` (ou `raw/curated/_state/status.md`) em vez de assumir que deu certo.
+- Item que falha mais de `retry_max` vezes (3) ganha a tag `sr:erro` no Raindrop e fica registrado em `status.md`.
+
+## Limitations
+
+- O skill não roda nada no Mac: tudo passa por SSH para a VPS `nova`.
+- `now`, `retry` e `recapture` só enfileiram o pedido; o serviço age na próxima volta do loop (até `poll_seconds`, 30 s).
+- O teto de lotes por dia (`max_batches_per_day`, 12) e a trava de lotes inválidos continuam valendo mesmo com `now`.
+- `undo` não apaga o raw capturado e deixa em `skipped` os arquivos que alguém editou depois.
+- Fontes seguidas (newsletters, canais, criadores) ainda estão em design; só o Raindrop funciona hoje.
+
+## Troubleshooting
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| Comando imprime o ambiente do container e nada mais | faltaram as aspas duplas de fora no `ssh nova "..."` | refazer com o formato da seção Comandos |
+| `setuid`/`app-fetch` falha ao rodar | uso de `gosu`, que limpa as capabilities | usar `setpriv`, como no formato da seção Comandos |
+| `backfill` diz "o lock está com outra instância" (código 2) | o serviço em loop segura o lock | parar o serviço, rodar o backfill em container avulso e subir o serviço de novo |
+| Item com tag `sr:erro` | falhou `retry_max` vezes | ver o erro em `status.md`, depois `retry <id>` (ou `recapture <id>` se o raw veio vazio) |
+| `status` mostra "sem status ainda" | o serviço ainda não terminou uma rodada | esperar um ciclo e repetir; se não mudar, ver `docker logs sync-raindrop` |
+| Monitor externo avisa que o serviço parou | `health.json` ficou mais de 20 min sem atualizar | `ssh nova "cd /opt/sync-raindrop/app && docker compose ps"` e ver os logs |

@@ -1,5 +1,7 @@
 # sync-raindrop — guia do Lucas
 
+[![skill score](https://img.shields.io/badge/skill%20score-96.5%20A-brightgreen)](https://github.com/NVIDIA/SkillEvaluator)
+
 ## O que é
 
 Um serviço automático que roda 24h na VPS `nova`, dentro de um container Docker chamado `sync-raindrop` (`/opt/sync-raindrop/app`). Ele olha o que você salva no Raindrop, baixa o conteúdo, resume com Claude, e grava tudo no vault: o material bruto em `raw/curated/` e as conclusões (claims) nas páginas da wiki.
