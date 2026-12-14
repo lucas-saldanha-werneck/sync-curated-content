@@ -136,7 +136,7 @@ class Records:
         if not has_distill(kinds) and terminal_state(kinds) in (None, "nowiki"):
             return None                     # ainda na fila (retry comum basta) ou opt-out do usuário (irreversível por aqui)
         kind = f"redo{generation(kinds) + 1}"
-        self.write(item_id, kind, {"prev": gen_kind("distill", kinds), "reason": "retry após destilação (undo/retry)"})
+        self.write(item_id, kind, {"prev": gen_kind("distill", kinds), "reason": "retry after distillation (undo/retry)"})
         return kind
 
     def request_recapture(self, item_id: int) -> str | None:
@@ -147,5 +147,5 @@ class Records:
         if not has_distill(kinds) and terminal_state(kinds) in (None, "nowiki"):
             return None
         kind = f"recap{generation(kinds) + 1}"
-        self.write(item_id, kind, {"prev": gen_kind("captured", kinds), "reason": "recaptura: raw sem conteúdo utilizável"})
+        self.write(item_id, kind, {"prev": gen_kind("captured", kinds), "reason": "recapture: raw without usable content"})
         return kind

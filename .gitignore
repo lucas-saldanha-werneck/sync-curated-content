@@ -7,3 +7,4 @@ runs/
 .superpowers/
 .DS_Store
 .git.parcial-*/
+config.local.json

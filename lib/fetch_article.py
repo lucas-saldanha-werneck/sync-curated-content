@@ -53,7 +53,7 @@ def fetch_article(url: str, cfg, jina_key, firecrawl_key, opener=safe_open, run=
         except Exception as e:
             errors.append(f"firecrawl: {e}")
     else:
-        errors.append("firecrawl: sem chave")
+        errors.append("firecrawl: no key")
     return FetchResult(platform="article", method="none", error=" | ".join(errors))
 
 
@@ -72,14 +72,14 @@ def fetch_pdf(url: str, work: Path, cfg, opener=safe_open, run=subprocess.run) -
         pdf = work / "doc.pdf"; pdf.write_bytes(data)
         info = run(["pdfinfo", str(pdf)], capture_output=True, text=True, timeout=60)
         if getattr(info, "returncode", 0) != 0:
-            return FetchResult(platform="pdf", method="none", error=f"pdfinfo falhou: {getattr(info, 'stderr', '')}")
+            return FetchResult(platform="pdf", method="none", error=f"pdfinfo failed: {getattr(info, 'stderr', '')}")
         m = re.search(r"Pages:\s+(\d+)", getattr(info, "stdout", "") or "")
         pages = int(m.group(1)) if m else 0
         if pages == 0 or pages > cfg.pdf_max_pages:
-            return FetchResult(platform="pdf", method="none", error=f"pdf com {pages} páginas (limite {cfg.pdf_max_pages})")
+            return FetchResult(platform="pdf", method="none", error=f"pdf with {pages} pages (limit {cfg.pdf_max_pages})")
         out = run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, timeout=120)
         if getattr(out, "returncode", 0) != 0:
-            return FetchResult(platform="pdf", method="none", error=f"pdftotext falhou: {getattr(out, 'stderr', '')}")
+            return FetchResult(platform="pdf", method="none", error=f"pdftotext failed: {getattr(out, 'stderr', '')}")
         return FetchResult(platform="pdf", text=getattr(out, "stdout", "") or "", method="pdftotext", extra={"pages": pages})
     except Exception as e:
         return FetchResult(platform="pdf", method="none", error=f"pdf: {e}")

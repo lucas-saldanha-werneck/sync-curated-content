@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sync-raindrop — CLI. run|once|now|status|retry <id>|backfill|undo <run_id>"""
+"""sync-curated-content service CLI. run|once|now|status|retry <id>|recapture <id>|backfill|undo <run_id>"""
 from __future__ import annotations
 import argparse, json, os, shutil, signal, sys, time, traceback
 from datetime import datetime, timedelta, timezone
@@ -18,16 +18,26 @@ from lib.snapshot import Snapshot, UndoRepo
 from lib.health import run_checks, write_health_files, ping_uptimerobot, status_md, claude_auth_probe, proxy_probe, status_signature, STATUS_UPLOAD_MAX_AGE
 from lib.undo import undo_run
 from lib.fetcher import fetch
+from lib import i18n
 
 STOP = {"flag": False}
 SKILL = Path(__file__).resolve().parents[1]
 
 def make_raindrop(cfg): return RaindropClient(cfg.raindrop_token)
 def make_store(cfg, env):
-    conf = Path(env.get("RCLONE_CONF", "/opt/sync-raindrop/rclone.conf"))
+    conf = Path(env.get("RCLONE_CONF", "/secrets/rclone/rclone.conf"))
     prov = RcloneTokenProvider(conf) if conf.exists() else EnvTokenProvider(cfg.dropbox_refresh_token, cfg.dropbox_app_key, cfg.dropbox_app_secret)
     return DropboxStore(prov)
 def make_fetch_fn(): return fetch
+
+def load_triggers(cfg) -> set[str]:
+    """Topic vocabulary: the `triggers_vocab` list from the config, or the file in `triggers_vocab_path`."""
+    words = cfg.triggers_vocab or (SKILL / cfg.triggers_vocab_path).read_text(encoding="utf-8").replace(",", "\n").split("\n")
+    return {w.strip().lower() for w in words if w.strip()}
+
+def load_prompt(cfg) -> str:
+    path = cfg.distill_prompt_path or f"prompts/distill.{i18n.language()}.md"
+    return (SKILL / path).read_text(encoding="utf-8")
 
 class App:
     def __init__(self, cfg, env):
@@ -38,10 +48,10 @@ class App:
         self.raindrop = make_raindrop(cfg); self.store = make_store(cfg, env); self.records = Records(self.store, cfg)
         secrets = {"groq": cfg.groq_api_key, "apify": cfg.apify_token, "jina": cfg.jina_api_key, "firecrawl": cfg.firecrawl_api_key}
         self.cap = CapDeps(cfg=cfg, raindrop=self.raindrop, store=self.store, records=self.records, journal=self.journal, fetch_fn=make_fetch_fn(), secrets=secrets)
-        vocab = {l.strip().lower() for l in (SKILL / cfg.triggers_vocab_path).read_text(encoding="utf-8").replace(",", "\n").split("\n") if l.strip()}
+        vocab = load_triggers(cfg)
         self.bat = BatchDeps(cfg=cfg, store=self.store, records=self.records, raindrop=self.raindrop, journal=self.journal,
                              snapshot=Snapshot(self.store, cfg), undo_repo=UndoRepo(self.work / "wiki-git"), token=cfg.claude_oauth_token,
-                             prompt_template=(SKILL / "prompts/distill.md").read_text(encoding="utf-8"), schema_path=SKILL / "schema/distill.json", triggers_vocab=vocab)
+                             prompt_template=load_prompt(cfg), schema_path=SKILL / "schema/distill.json", triggers_vocab=vocab)
         self.last_poll = None; self.heartbeat = None; self.auth_ok = None; self.first_pending = None; self.force = False
         self.proxy_url = env.get("YTDLP_PROXY") or os.environ.get("YTDLP_PROXY"); self.proxy_state = None   # (quando, (ok, info))
         self.public_dir = Path(env.get("HEALTH_PUBLIC_DIR", "/public/sync-raindrop"))
@@ -57,10 +67,10 @@ class App:
                 elif req["cmd"] == "retry": self.retry(int(req["arg"]))
                 elif req["cmd"] == "recapture": self.recapture(int(req["arg"]))
                 elif req["cmd"] == "undo": undo_run(req["arg"], self.store, self.journal, self.cfg, records=self.records)
-                else: print(f"pedido desconhecido ignorado: {req['cmd']}", file=sys.stderr, flush=True)
+                else: print(f"unknown request ignored: {req['cmd']}", file=sys.stderr, flush=True)
             except Exception as e:
-                print(f"pedido {req['cmd']} {req.get('arg')!r} falhou: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-                self.journal.upsert_item(0, last_error=f"pedido {req['cmd']} {req.get('arg')!r}: {type(e).__name__}: {e}")
+                print(f"request {req['cmd']} {req.get('arg')!r} failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                self.journal.upsert_item(0, last_error=f"request {req['cmd']} {req.get('arg')!r}: {type(e).__name__}: {e}")
 
     def cycle(self, max_capture: int = 20) -> dict:
         cfg = self.cfg; out = {"captured": 0, "batches": 0}
@@ -101,7 +111,7 @@ class App:
                             self.journal.upsert_item(iid, last_error=f"batch: {e}")
                         self.beat(recs)     # split roda até 5 sub-lotes seguidos: cada um dá batimento
             except Exception as e:
-                print(f"erro no lote {batch}: {type(e).__name__}: {e}\n{traceback.format_exc()[-1500:]}", file=sys.stderr, flush=True)
+                print(f"error in batch {batch}: {type(e).__name__}: {e}\n{traceback.format_exc()[-1500:]}", file=sys.stderr, flush=True)
                 for iid in batch: self.journal.upsert_item(iid, last_error=f"batch: {type(e).__name__}: {e}")
                 break
             recs = self.records.refresh(); ready = [iid for iid, k in recs.items() if needs_distill(k)]
@@ -171,21 +181,21 @@ class App:
         porque a origem bloqueou na hora — re-destilar o mesmo arquivo não muda nada."""
         self.records.refresh(); kind = self.records.request_recapture(iid)
         self.journal.upsert_item(iid, retries=0, last_error=None, state="captured")
-        print(f"recapture r{iid}: {kind or 'já estava reaberto'}", flush=True)
+        print(f"recapture r{iid}: {kind or 'was already reopened'}", flush=True)
 
     def retry(self, iid: int):
         # item já destilado (ex.: depois de um undo): registros são imutáveis → abre geração nova (redoN) para re-destilar
         self.records.refresh(); redo = self.records.request_redo(iid)
         self.journal.upsert_item(iid, retries=0, last_error=None, state="captured")
-        if redo: print(f"retry r{iid}: {redo} gravado (re-destilação)", flush=True)
+        if redo: print(f"retry r{iid}: {redo} written (re-distill)", flush=True)
 
     def run(self):
-        if not self.journal.acquire_lock(): print("outra instância rodando"); return 2
+        if not self.journal.acquire_lock(): print("another instance is running"); return 2
         signal.signal(signal.SIGTERM, lambda *a: STOP.__setitem__("flag", True))
         while not STOP["flag"]:
             t0 = time.time()
             try: self.cycle()
-            except Exception as e: self.journal.upsert_item(0, last_error=f"cycle: {e}"); print("erro no ciclo:", e, file=sys.stderr)
+            except Exception as e: self.journal.upsert_item(0, last_error=f"cycle: {e}"); print("error in cycle:", e, file=sys.stderr)
             time.sleep(max(1, self.cfg.poll_seconds - (time.time() - t0)))
         return 0
 
@@ -202,11 +212,11 @@ class App:
         recs = self.records.refresh(); q, _ = pending(items, recs, 10**6)
         by_plat = {}
         for it in q: by_plat[it.get("domain", "")] = by_plat.get(it.get("domain", ""), 0) + 1
-        print(f"pendentes: {len(q)}; por domínio: {json.dumps(by_plat, ensure_ascii=False)}")
+        print(f"pending: {len(q)}; by domain: {json.dumps(by_plat, ensure_ascii=False)}")
         if dry: return 0
         # grava no vault como o loop: precisa do MESMO lock do run(), senão os dois escrevem ao mesmo tempo
         if not self.journal.acquire_lock():
-            print("backfill: o lock está com outra instância (o serviço em loop?). Pare o serviço antes de rodar o backfill.")
+            print("backfill: another instance holds the lock (the service loop?). Stop the service before running backfill.")
             return 2
         try:
             done = 0
@@ -216,24 +226,24 @@ class App:
                 try:
                     capture_one(it, self.cap, self.work / "capture")
                 except Exception as e:                              # um item ruim não derruba o backfill inteiro
-                    print(f"backfill: captura de r{it['id']} falhou: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                    print(f"backfill: capture of r{it['id']} failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                     self.journal.upsert_item(it["id"], last_error=f"capture: {e}")
                 shutil.rmtree(self.work / "capture" / f"r{it['id']}", ignore_errors=True)
                 done += 1
                 if done % 5 == 0:
                     recs = self.records.refresh(); ready = [i for i, k in recs.items() if needs_distill(k)][: self.cfg.batch_max_items]
                     if ready and not self._may_distill(ready):
-                        print("backfill: teto diário de lotes ou trava de lotes inválidos atingido; parei. Rode de novo amanhã ou depois de corrigir a causa.")
+                        print("backfill: daily batch cap or invalid-batch breaker reached; stopped. Run again tomorrow or after fixing the cause.")
                         return 0
                     if ready:
                         try:
                             res = run_batch(ready, self.bat, self.work / "distill")
                             shutil.rmtree(self.work / "distill" / res["run_id"], ignore_errors=True)
                         except Exception as e:
-                            print(f"backfill: lote {ready} falhou: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                            print(f"backfill: batch {ready} failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                             for iid in ready: self.journal.upsert_item(iid, last_error=f"batch: {type(e).__name__}: {e}")
                 if done == 20 and not cont:
-                    print("checkpoint: 20 itens. Leia a wiki e rode `backfill --all --continue` para seguir."); return 0
+                    print("checkpoint: 20 items. Read the wiki and run `backfill --all --continue` to go on."); return 0
             return 0
         finally:
             self.journal.release_lock()
@@ -245,10 +255,11 @@ def main(argv=None, env=None) -> int:
     ap.add_argument("--all", action="store_true"); ap.add_argument("--since"); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--continue", dest="cont", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd in ("retry", "recapture") and not (a.arg or "").isdigit():
-        ap.error(f"{a.cmd} precisa do id numérico do item do Raindrop (ex.: {a.cmd} 123456)")
+        ap.error(f"{a.cmd} needs the numeric id of the Raindrop item (e.g. {a.cmd} 123456)")
     if a.cmd == "undo" and not a.arg:
-        ap.error("undo precisa do run_id do lote (ex.: undo 20260911-031500-abc123)")
+        ap.error("undo needs the batch run_id (e.g. undo 20260911-031500-abc123)")
     cfg = load_config(Path(a.config), env)
+    i18n.configure(cfg.language, cfg.owner_name)
     # segredos já estão no cfg: tira do ambiente do processo, senão todo filho (worker "spawn" do fetcher,
     # yt-dlp, ffmpeg) nasceria com o .env inteiro no ambiente. Quem precisa de chave recebe por argumento/env explícito.
     for k in (*SECRET_ENV, *OPTIONAL_ENV):
@@ -256,10 +267,10 @@ def main(argv=None, env=None) -> int:
     app = App(cfg, env)
     if a.cmd == "run": return app.run()
     if a.cmd == "once": print(json.dumps(app.cycle(), ensure_ascii=False)); return 0
-    if a.cmd == "now": app.journal.enqueue_request("now", None); print("pedido enfileirado"); return 0
-    if a.cmd == "status": print((app.work / "status.md").read_text() if (app.work / "status.md").exists() else "sem status ainda"); return 0
-    if a.cmd == "retry": app.journal.enqueue_request("retry", a.arg); print("retry enfileirado"); return 0
-    if a.cmd == "recapture": app.journal.enqueue_request("recapture", a.arg); print("recaptura enfileirada"); return 0
+    if a.cmd == "now": app.journal.enqueue_request("now", None); print("request queued"); return 0
+    if a.cmd == "status": print((app.work / "status.md").read_text() if (app.work / "status.md").exists() else "no status yet"); return 0
+    if a.cmd == "retry": app.journal.enqueue_request("retry", a.arg); print("retry queued"); return 0
+    if a.cmd == "recapture": app.journal.enqueue_request("recapture", a.arg); print("recapture queued"); return 0
     if a.cmd == "undo": print(json.dumps(undo_run(a.arg, app.store, app.journal, cfg, records=app.records), ensure_ascii=False)); return 0
     if a.cmd == "backfill": return app.backfill(None if a.all else a.since, a.dry_run, a.cont)
     return 1

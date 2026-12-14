@@ -181,7 +181,7 @@ def test_scc07_backfill_obeys_daily_cap_and_survives_capture_errors(tmp_path, mo
     monkeypatch.setattr(cli, "run_batch", lambda ids, deps, work: calls.append(ids) or {"run_id": "r", "status": "ok"})
     assert app.backfill(None, dry=False, cont=True) == 0
     assert calls == []
-    assert "teto" in capsys.readouterr().out
+    assert "cap" in capsys.readouterr().out
     recs = app.records.refresh()
     assert sum(1 for i in (1, 2, 4, 5) if "captured" in recs.get(i, set())) == 4   # o erro do r3 não parou os outros
 
@@ -196,16 +196,16 @@ def test_scc08_replan_after_page_created_keeps_catalog_and_log():
     paths = {o.path for o in m.ops}
     assert m.per_item[1]["decision"] == "wiki"
     assert "wiki/inversor-x.md" in m.per_item[1]["pages"] and "wiki/inversor-x.md" not in paths
-    assert "wiki/ferramentas-e-ideias.md" in paths and "wiki/log/2026-09_curated.md" in paths
+    assert "wiki/tools-and-ideas.md" in paths and "wiki/log/2026-09_curated.md" in paths
 
 
 # ---------- SCC-09: página fora do padrão do schema não passa nem pelo fallback ----------
-@pytest.mark.parametrize("page", ["CLAUDE.md", "wiki/ferramentas-e-ideias.md", "wiki/log/2026-09_curated.md"])
+@pytest.mark.parametrize("page", ["CLAUDE.md", "wiki/tools-and-ideas.md", "wiki/log/2026-09_curated.md"])
 def test_scc09_claim_page_must_match_schema_pattern(page):
     out = json.loads(json.dumps(OUT))
     out["items"][0]["claims"] = [{"page": page, "anchor": "", "text": "Uma afirmação qualquer com tamanho."}]
     s = Snap({"wiki/energia-e-recarga.md": (PAGE, "rev1"), "CLAUDE.md": (b"regras\n", "r0"),
-              "wiki/ferramentas-e-ideias.md": (b"# cat\n", "r1"), "wiki/log/2026-09_curated.md": (b"# log\n", "r2")})
+              "wiki/tools-and-ideas.md": (b"# cat\n", "r1"), "wiki/log/2026-09_curated.md": (b"# log\n", "r2")})
     m = plan_ops(out, s, ITEMS, Config(), "run1", "2026-09-11", VOCAB)
     assert m.per_item[1]["decision"] == "retry"
     assert m.ops == []                                                 # item em retry não grava nada
@@ -298,7 +298,7 @@ def test_scc15_list_all_unbounded_and_warns_when_capped(monkeypatch, capsys):
     c = RaindropClient("t", http=http)
     assert len(c.list_all(max_pages=None)) == 45 * 50
     assert len(c.list_all()) == 40 * 50
-    assert "teto" in capsys.readouterr().err
+    assert "cap" in capsys.readouterr().err
 
 
 def test_scc15_backfill_lists_without_cap(tmp_path, monkeypatch):

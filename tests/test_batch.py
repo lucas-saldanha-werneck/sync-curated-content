@@ -16,7 +16,7 @@ PAGE = b"# Energia\n\n## Tarifa\n\ntexto antigo\n"
 
 def make_deps(tmp_path, out=OUT):
     store = make_store(); cfg = Config()
-    store.add("/Projects/vault/wiki/energia-e-recarga.md", PAGE); store.add("/Projects/vault/CLAUDE.md", b"regras")
+    store.add("/vault/wiki/energia-e-recarga.md", PAGE); store.add("/vault/CLAUDE.md", b"regras")
     raw_rel = "raw/curated/2026-09-10_youtube-fonte-a-r1.md"
     store.add(cfg.vault_path(raw_rel), b"---\nraindrop_id: 1\n---\n# Fonte A\nconteudo")
     rec = Records(store, cfg)
@@ -42,8 +42,8 @@ def test_run_batch_happy_path(tmp_path):
     res = run_batch([1], deps, tmp_path / "work")
     assert res["items"][1] == "wiki" and res["ops"] >= 3
     deps.records.refresh(); assert deps.records.state(1) == "wiki"
-    page, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in page
-    assert store.exists("/Projects/vault/wiki/ferramentas-e-ideias.md")[0] and store.exists(f"/Projects/vault/wiki/log/{datetime.now():%Y-%m}_curated.md")[0]
+    page, _ = store.download("/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in page
+    assert store.exists("/vault/wiki/tools-and-ideas.md")[0] and store.exists(f"/vault/wiki/log/{datetime.now():%Y-%m}_curated.md")[0]
     assert rd.puts[-1][0] == ["sr:wiki"] and "sr:raw" in rd.puts[-1][1]
     assert deps.journal.runs_today("distill", "America/Sao_Paulo") == 1
 
@@ -75,12 +75,12 @@ def test_already_applied_item_completes(tmp_path):
     rodada — a conclusão precisa vir do CONTEÚDO final, não só das ops desta rodada."""
     deps, store, rd = make_deps(tmp_path)
     ym = datetime.now().strftime("%Y-%m")
-    page_path = "/Projects/vault/wiki/energia-e-recarga.md"
+    page_path = "/vault/wiki/energia-e-recarga.md"
     _, rev, _ = store.exists(page_path)
     store.update(page_path, b"# Energia\n\n## Tarifa\n\n<!-- curated:r1 2026-01-01 -->\n- Ja existia essa claim.\n", rev)
-    store.add("/Projects/vault/wiki/ferramentas-e-ideias.md",
+    store.add("/vault/wiki/tools-and-ideas.md",
                b"# Ferramentas e ideias\n\n| Data | Nome |\n|---|---|\n| 2026-01-01 | Old | <!-- r1 -->\n")
-    store.add(f"/Projects/vault/wiki/log/{ym}_curated.md",
+    store.add(f"/vault/wiki/log/{ym}_curated.md",
                f"# Log curated {ym}\n\n- 2026-01-01 r1 wiki: already done\n".encode())
     res = run_batch([1], deps, tmp_path / "work")
     assert res["items"][1] == "wiki"
@@ -104,7 +104,7 @@ def test_incomplete_counts_retries_then_erro(tmp_path, monkeypatch):
         assert res["items"][1] == "retry"
     res = run_batch([1], deps, tmp_path / "work")
     assert res["items"][1] == "erro"
-    assert rd.puts[-1][0] == ["sr:erro"] and "sr:raw" in rd.puts[-1][1]
+    assert rd.puts[-1][0] == ["sr:error"] and "sr:raw" in rd.puts[-1][1]
     deps.records.refresh(); assert deps.records.state(1) == "erro"
 
 
@@ -134,16 +134,16 @@ def test_undo_then_redo_reapplies_same_page_without_duplicates(tmp_path):
     from lib.undo import undo_run
     deps, store, rd = make_deps(tmp_path)
     res1 = run_batch([1], deps, tmp_path / "work"); assert res1["status"] == "ok"
-    page1, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md")
+    page1, _ = store.download("/vault/wiki/energia-e-recarga.md")
     u = undo_run(res1["run_id"], store, deps.journal, deps.cfg); assert "wiki/energia-e-recarga.md" in u["reverted"]
-    page_undone, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" not in page_undone
+    page_undone, _ = store.download("/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" not in page_undone
     deps.records.refresh(); assert deps.records.request_redo(1) == "redo1"
     deps.records.refresh(); assert deps.records.state(1) is None
     res2 = run_batch([1], deps, tmp_path / "work"); assert res2["status"] == "ok" and res2["items"][1] == "wiki"
-    page2, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md")
+    page2, _ = store.download("/vault/wiki/energia-e-recarga.md")
     assert page2.count(b"<!-- curated:r1 ") == page1.count(b"<!-- curated:r1 ") and page2.count(b"<!-- curated:r1 ") >= 1
     deps.records.refresh(); assert deps.records.state(1) == "wiki" and "distill1" in deps.records.kinds(1)
-    cat, _ = store.download("/Projects/vault/wiki/ferramentas-e-ideias.md"); assert cat.count(b"<!-- r1 -->") == 1
+    cat, _ = store.download("/vault/wiki/tools-and-ideas.md"); assert cat.count(b"<!-- r1 -->") == 1
 
 
 def test_late_nowiki_writes_nothing_for_that_item_in_a_two_item_batch(tmp_path):
@@ -164,9 +164,9 @@ def test_late_nowiki_writes_nothing_for_that_item_in_a_two_item_batch(tmp_path):
     deps.raindrop = LateNowiki(rd.item)
     res = run_batch([1, 2], deps, tmp_path / "work")
     assert res["status"] == "ok" and res["items"][1] == "wiki" and res["items"][2] == "nowiki"
-    page, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in page and b"curated:r2" not in page
-    cat, _ = store.download("/Projects/vault/wiki/ferramentas-e-ideias.md"); assert b"<!-- r1 -->" in cat and b"<!-- r2 -->" not in cat
-    log, _ = store.download(f"/Projects/vault/wiki/log/{datetime.now():%Y-%m}_curated.md"); assert b" r1 " in log and b" r2 " not in log
+    page, _ = store.download("/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in page and b"curated:r2" not in page
+    cat, _ = store.download("/vault/wiki/tools-and-ideas.md"); assert b"<!-- r1 -->" in cat and b"<!-- r2 -->" not in cat
+    log, _ = store.download(f"/vault/wiki/log/{datetime.now():%Y-%m}_curated.md"); assert b" r1 " in log and b" r2 " not in log
     deps.records.refresh(); assert deps.records.state(2) == "nowiki" and "distill" not in deps.records.kinds(2)
 
 

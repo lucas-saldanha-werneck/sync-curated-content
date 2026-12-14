@@ -75,7 +75,7 @@ def fetch_video(url: str, work: Path, cfg, groq_key: str, platform: str, run=sub
     work = Path(work); work.mkdir(parents=True, exist_ok=True)
     r = FetchResult(platform=platform)
     if is_channel_or_playlist(url):
-        return FetchResult(platform=platform, method="none", error="canal/playlist do YouTube, não é um vídeo: sem transcrição (só metadados)")
+        return FetchResult(platform=platform, method="none", error="YouTube channel/playlist, not a video: no transcript (metadata only)")
     try:
         cap = fetch_captions(url, work)
     except (Exception, SystemExit) as e:
@@ -96,7 +96,7 @@ def fetch_video(url: str, work: Path, cfg, groq_key: str, platform: str, run=sub
     elif cap.get("subtitle_path"):
         r.text, r.method = format_transcript(parse_vtt(cap["subtitle_path"])), "captions"
     elif too_long:
-        r.method, r.error = "none", f"duração {r.duration_s/60:.0f}min > limite {cfg.media_max_min}min"
+        r.method, r.error = "none", f"duration {r.duration_s/60:.0f}min > limite {cfg.media_max_min}min"
     else:
         need = int(r.duration_s or 0) or 600
         if groq_seconds_used_today + need > cfg.groq_daily_seconds:
@@ -109,7 +109,7 @@ def fetch_video(url: str, work: Path, cfg, groq_key: str, platform: str, run=sub
                 r.text, secs = groq_transcribe(media_path, groq_key); r.method = "groq"
                 if journal_add_groq: journal_add_groq(int(secs))
             except (Exception, SystemExit) as e:
-                r.method, r.error = "none", f"groq/áudio: {e}"
+                r.method, r.error = "none", f"groq/audio: {e}"
 
     if want_frames and r.method != "none":
         # Sem transcrição (quota estourada ou falha) não vale a pena baixar o
@@ -144,7 +144,7 @@ def fetch_youtube_apify(url: str, cfg, apify_token: str, opener=None) -> FetchRe
     (pesquisa 2026-09-11). Legenda ~US$0,001/vídeo; AI limitada por maxAiMinutes/skipAiFallbackIfLongerThan."""
     from lib.fetch_social import apify_run_sync
     if is_channel_or_playlist(url):
-        return FetchResult(platform="youtube", method="none", error="canal/playlist: não chama Apify")
+        return FetchResult(platform="youtube", method="none", error="channel/playlist: Apify not called")
     payload = {"startUrls": [{"url": url}], "enableAiFallback": True,
                "maxAiMinutes": cfg.media_max_min, "skipAiFallbackIfLongerThan": cfg.media_max_min,
                "outputFormats": ["text"]}
@@ -153,11 +153,11 @@ def fetch_youtube_apify(url: str, cfg, apify_token: str, opener=None) -> FetchRe
     except Exception as e:
         return FetchResult(platform="youtube", method="none", error=f"apify: {e}")
     if not isinstance(items, list) or not items:
-        return FetchResult(platform="youtube", method="none", error=f"apify: resposta inválida: {str(items)[:120]}")
+        return FetchResult(platform="youtube", method="none", error=f"apify: invalid response: {str(items)[:120]}")
     it = items[0]; meta = it.get("metadata") or {}
     text = (it.get("transcript_text") or "").strip()
     if not text:
-        return FetchResult(platform="youtube", method="none", error="apify: sem transcrição")
+        return FetchResult(platform="youtube", method="none", error="apify: no transcript")
     method = "apify-whisper" if it.get("is_ai_generated") else "apify-captions"
     dur = meta.get("duration")
     return FetchResult(platform="youtube", method=method, text=text,

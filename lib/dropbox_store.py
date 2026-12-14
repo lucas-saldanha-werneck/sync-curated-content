@@ -113,7 +113,7 @@ class DropboxStore:
         ok, rev, ch = self.exists(path)
         if ok:
             if ch == content_hash(data): return rev
-            raise ConflictError(f"{path} existe com conteúdo diferente")
+            raise ConflictError(f"{path} exists with different content")
         WM = self._modes()
         meta = self._call(lambda c: c.files_upload(data, path, mode=WM.add, strict_conflict=True, content_hash=content_hash(data)))
         return meta.rev

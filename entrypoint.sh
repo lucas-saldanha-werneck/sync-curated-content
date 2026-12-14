@@ -20,7 +20,7 @@ if [ -n "$BGUTIL_MAIN" ]; then
       node "$BGUTIL_MAIN" --port 4416 --host 127.0.0.1 & )
   export YTDLP_POT_URL=http://127.0.0.1:4416
 else
-  echo "bgutil PO-token provider ausente — YTDLP_POT_URL não definido" >&2
+  echo "bgutil PO-token provider missing: YTDLP_POT_URL not set" >&2
 fi
 
 # Segredos: só lidos aqui (como root, antes de trocar para o uid app) e passados

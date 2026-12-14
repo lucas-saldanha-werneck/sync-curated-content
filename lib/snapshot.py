@@ -25,7 +25,7 @@ class Snapshot:
         skip = tuple(f"{wiki}/{d}/".lower() for d in self.SKIP_DIRS)
         entries = [e for e in self.store.list(wiki) if e["path"].endswith(".md") and not e["path"].lower().startswith(skip)]
         if len(entries) > self.MAX_FILES:
-            raise RuntimeError(f"wiki com {len(entries)} arquivos .md > {self.MAX_FILES}")
+            raise RuntimeError(f"wiki with {len(entries)} arquivos .md > {self.MAX_FILES}")
         for e in entries:
             rel = e["path"][len(root) + 1:]
             snap.files[rel] = self.store.download(e["path"])
@@ -34,7 +34,7 @@ class Snapshot:
         try:
             snap.files["CLAUDE.md"] = self.store.download(self.cfg.vault_path("CLAUDE.md"))
         except FileNotFoundError:
-            raise RuntimeError(f"regras do vault ausentes: {self.cfg.vault_path('CLAUDE.md')} não existe") from None
+            raise RuntimeError(f"regras do vault ausentes: {self.cfg.vault_path('CLAUDE.md')} does not exist") from None
         return snap
 
 

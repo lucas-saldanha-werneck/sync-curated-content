@@ -14,8 +14,8 @@ URL = re.compile(r"https?://[^\s)\]]+")
 def validate_text(s: str, max_len: int, allowed_pages: set[str], source_url: str | None = None) -> str:
     if s is None: raise GrammarError("texto nulo")
     s = s.replace("\r\n", "\n").replace("\r", "\n").strip()
-    if len(s) > max_len: raise GrammarError(f"texto com {len(s)} > {max_len}")
-    if CTRL.search(s): raise GrammarError("caractere de controle/invisível")
+    if len(s) > max_len: raise GrammarError(f"text with {len(s)} > {max_len}")
+    if CTRL.search(s): raise GrammarError("control/invisible character")
     s_lower = s.lower()
     for bad in ("<", ">", "![[", "![", "```"):
         if bad in s: raise GrammarError(f"proibido: {bad!r}")
@@ -23,10 +23,10 @@ def validate_text(s: str, max_len: int, allowed_pages: set[str], source_url: str
     if s.startswith("---"): raise GrammarError("frontmatter no texto")
     if BADSCHEME.search(s): raise GrammarError("esquema de URI proibido")
     for m in MDLINK.finditer(s):
-        if not m.group(1).startswith("https://"): raise GrammarError(f"link com esquema proibido: {m.group(1)[:40]}")
+        if not m.group(1).startswith("https://"): raise GrammarError(f"link with forbidden scheme: {m.group(1)[:40]}")
     for m in REFLINK.finditer(s):
         url = m.group(1)
-        if not url.startswith("https://"): raise GrammarError(f"link de referência com esquema proibido: {url[:40]}")
+        if not url.startswith("https://"): raise GrammarError(f"reference link with forbidden scheme: {url[:40]}")
     for u in URL.findall(s):
         if source_url is None or u.rstrip(".,") != source_url: raise GrammarError(f"url fora da fonte: {u[:60]}")
     allowed = {p.lower() for p in allowed_pages}
@@ -39,9 +39,9 @@ def validate_triggers(triggers: list[str], vocab: set[str]) -> list[str]:
     for t in triggers or []:
         k = (t or "").strip().lower()
         if k in vocab and k not in out: out.append(k)
-    if not out: raise GrammarError("nenhum gatilho do vocabulário")
+    if not out: raise GrammarError("no trigger from the vocabulary")
     return out[:8]
 
 def validate_type(t: str, types: list[str]) -> str:
-    if t not in types: raise GrammarError(f"tipo fora do vocabulário: {t}")
+    if t not in types: raise GrammarError(f"type outside the vocabulary: {t}")
     return t

@@ -73,7 +73,7 @@ def test_fetch_video_channel_or_playlist_short_circuits(tmp_path, monkeypatch):
     def boom(*a, **k): raise AssertionError("yt-dlp não pode ser chamado para canal")
     monkeypatch.setattr("lib.fetch_video.fetch_captions", boom)
     r = fetch_video("https://www.youtube.com/@linkingyourthinking/videos", tmp_path, Config(), "gk", "youtube")
-    assert r.method == "none" and "canal" in r.error
+    assert r.method == "none" and "channel" in r.error
 
 
 # --- YouTube via Apify: failover atrás do yt-dlp (yt-dlp primário; UDM-VPN futura mantém yt-dlp na frente) ---

@@ -37,11 +37,11 @@ def drop_to(user: str, strict: bool | None = None) -> bool:
     try:
         pw = pwd.getpwnam(user)
     except KeyError:
-        if strict: raise RuntimeError(f"usuário {user!r} não existe: sandbox de uid indisponível")
+        if strict: raise RuntimeError(f"user {user!r} does not exist: uid sandbox unavailable")
         return False
     os.setgroups([]); os.setgid(pw.pw_gid); os.setuid(pw.pw_uid)          # PermissionError propaga (falha alta)
     if os.getuid() != pw.pw_uid or os.getgid() != pw.pw_gid:
-        raise RuntimeError(f"troca para {user} não pegou (uid={os.getuid()})")
+        raise RuntimeError(f"switch to {user} did not take (uid={os.getuid()})")
     if os.name == "posix" and os.uname().sysname == "Linux":
         _clear_all_caps()
     return True

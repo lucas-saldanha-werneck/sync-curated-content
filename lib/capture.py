@@ -10,6 +10,7 @@ from lib.dropbox_store import ConflictError
 from lib.fetch_types import FetchResult
 from lib.fetcher import fetch, route
 from lib.queue import is_nowiki, retry_number
+from lib.config import service_tags
 from lib.rawwriter import raw_relpath, frames_reldir, render_raw
 from lib.records import generation, gen_kind, has_capture
 
@@ -25,6 +26,7 @@ class Deps:
 def _tag(deps, item_id, add, remove, note=None):
     if os.environ.get("SR_DRY_TAGS"):
         return
+    add, remove = service_tags(deps.cfg, add), service_tags(deps.cfg, remove)
     try: deps.raindrop.merge_tags(item_id, add, remove, note)
     except Exception as e: deps.journal.upsert_item(item_id, last_error=f"tag: {e}")
 
@@ -58,7 +60,7 @@ def capture_one(item: dict, deps: Deps, work: Path) -> str:
     except ConflictError:
         data, _ = deps.store.download(cfg.vault_path(raw_rel))
         if not re.search(rf"^raindrop_id: {iid}$", data.decode("utf-8", "ignore"), re.M):
-            deps.records.write(iid, "erro", {"error": f"raw existe com outro id: {raw_rel}"})
+            deps.records.write(iid, "erro", {"error": f"raw exists with another id: {raw_rel}"})
             deps.journal.upsert_item(iid, state="erro", last_error="raw colide"); _tag(deps, iid, ["sr:erro"], ["sr:raw", "sr:retry"]); return "erro"
     for name, blob in fr.frames[: cfg.frames_max]:
         try: deps.store.add(cfg.vault_path(f"{frames_reldir(raw_rel)}/{name}"), blob)

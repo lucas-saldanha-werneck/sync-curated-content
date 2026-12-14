@@ -9,7 +9,7 @@ def test_terminal_state_order():
 
 def test_record_path():
     cfg = Config()
-    assert record_path(cfg, 42, "meta") == "/Projects/vault/raw/curated/_catalog/r42.meta.json"
+    assert record_path(cfg, 42, "meta") == "/vault/raw/curated/_catalog/r42.meta.json"
 
 def test_write_refresh_state():
     store = make_store(); cfg = Config(); r = Records(store, cfg)
@@ -42,7 +42,7 @@ def test_redo_generation_reopens_item():
 
 
 def test_request_redo_reopens_erro_item_without_distill():
-    # M3 (review Opus): item em sr:erro nunca chegou a ter registro distill; retry precisa reabri-lo mesmo assim
+    # M3 (review Opus): item em sr:error nunca chegou a ter registro distill; retry precisa reabri-lo mesmo assim
     from lib.queue import needs_distill, needs_capture
     store = make_store(); cfg = Config(); r = Records(store, cfg)
     r.write(8, "meta", {}); r.write(8, "captured", {"raw": "raw/curated/y.md"}); r.write(8, "erro", {"error": "incompleto 3x"}); r.refresh()

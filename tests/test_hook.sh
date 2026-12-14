@@ -28,10 +28,10 @@ check() {
 
 # 1: prompt com >=2 gatilhos -> exatamente 1 linha "Catálogo: r1 ..."
 OUT1=$(printf '%s' '{"prompt": "quero transcrever um vídeo do youtube"}' | "$HOOK")
-N1=$(printf '%s\n' "$OUT1" | grep -c '^Catálogo: r1')
+N1=$(printf '%s\n' "$OUT1" | grep -c '^Catalog: r1')
 TOT1=$(printf '%s\n' "$OUT1" | grep -c '.')
 [ "$N1" = "1" ] && [ "$TOT1" = "1" ] && OK1=1 || OK1=0
-check "prompt com gatilhos -> 1 linha Catálogo: r1" "$OK1"
+check "prompt com gatilhos -> 1 linha Catalog: r1" "$OK1"
 
 # 2: mesmo prompt, mesma sessão -> vazio (id já visto)
 OUT2=$(printf '%s' '{"prompt": "quero transcrever um vídeo do youtube"}' | "$HOOK")
@@ -46,10 +46,21 @@ check "prompt curto -> vazio" "$OK3"
 # 4: --status com status.md contendo DEGRADADO -> 1 linha
 echo "Status: DEGRADADO" > "$SR_VAULT/raw/curated/_state/status.md"
 OUT4=$("$HOOK" --status)
-N4=$(printf '%s\n' "$OUT4" | grep -c 'DEGRADADO')
+N4=$(printf '%s\n' "$OUT4" | grep -c 'DEGRADED')
 TOT4=$(printf '%s\n' "$OUT4" | grep -c '.')
 [ "$N4" = "1" ] && [ "$TOT4" = "1" ] && OK4=1 || OK4=0
 check "--status com DEGRADADO -> 1 linha" "$OK4"
+
+# 4b: English status page -> same line
+echo "Health: DEGRADED" > "$SR_VAULT/raw/curated/_state/status.md"
+N4B=$("$HOOK" --status | grep -c 'DEGRADED')
+[ "$N4B" = "1" ] && OK4B=1 || OK4B=0
+check "--status com DEGRADED -> 1 linha" "$OK4B"
+
+# 4c: no SR_VAULT -> silent, exit 0
+OUT4C=$(SR_VAULT= "$HOOK" --status; echo "rc=$?")
+[ "$OUT4C" = "rc=0" ] && OK4C=1 || OK4C=0
+check "sem SR_VAULT -> nada" "$OK4C"
 
 # 5: sem `timeout` no PATH (macOS sem coreutils): o espelho local ainda é atualizado (SCC-16)
 BIN="$TMP/bin"; mkdir -p "$BIN"

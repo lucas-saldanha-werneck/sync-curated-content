@@ -106,7 +106,7 @@ def test_child_crash_fails_fast(tmp_path):
     t0 = time.monotonic()
     r = fetch(item, tmp_path, Config(fetch_timeout_s=5), {}, journal=None, fns=fns, isolate=True)
     elapsed = time.monotonic() - t0
-    assert r.method == "none" and "morreu" in r.error
+    assert r.method == "none" and "died" in r.error
     assert elapsed < 2, f"deveria falhar rápido, levou {elapsed:.1f}s"
 
 
