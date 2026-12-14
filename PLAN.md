@@ -166,7 +166,7 @@ yt-dlp --write-auto-subs --sub-langs "en.*" --skip-download -o "yt/%(id)s" "http
   && ls yt/*.vtt >/dev/null 2>&1 && echo "OK (d) legendas do YouTube" || { echo "FAIL (d) yt-dlp:"; tail -3 yt.log; }
 echo "== (e) Groq 1 min"
 ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=12" -ac 1 -ar 16000 -b:a 32k groq.mp3
-curl -s -o groq.json -H "Authorization: Bearer $GROQ_API_KEY" -F file=@groq.mp3 -F model=whisper-large-v3-turbo https://api.groq.com/openai/v1/audio/transcriptions
+printf 'header = "Authorization: Bearer %s"\n' "$GROQ_API_KEY" | curl -s --config - -o groq.json -F file=@groq.mp3 -F model=whisper-large-v3-turbo https://api.groq.com/openai/v1/audio/transcriptions
 grep -q '"text"' groq.json && echo "OK (e) Groq respondeu" || { echo "FAIL (e)"; head -c 300 groq.json; }
 ```
 
