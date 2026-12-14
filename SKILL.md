@@ -2,7 +2,7 @@
 name: sync-curated-content
 description: Controla o serviço de conteúdo curado (container `sync-raindrop` na VPS): sync raindrop, status, retry, undo e backfill do que entra na wiki.
 metadata:
-  author: Lucas Saldanha Werneck <lucas@2olhares.com>
+  author: Lucas Saldanha Werneck
   tags: [raindrop, curated-content, wiki, vault, vps]
 ---
 
