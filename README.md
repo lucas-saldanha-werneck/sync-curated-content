@@ -11,7 +11,7 @@ article, video or post, has Claude pull out the few facts worth keeping, and fil
 your Markdown wiki (an Obsidian-style vault in Dropbox), with a link back to the source. A Claude Code skill lets
 you ask how it is going, retry an item or undo a batch from the chat.
 
-<!-- DEMO -->
+[![sync-curated-content demo: tap to open the video](https://lucas-saldanha-werneck.github.io/sync-curated-content/demo-poster.gif)](https://lucas-saldanha-werneck.github.io/sync-curated-content/demo.mp4)
 
 ## What you get
 
