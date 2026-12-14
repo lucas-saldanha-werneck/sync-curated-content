@@ -21,11 +21,11 @@ def test_missing_required_secret_raises(tmp_path):
 
 def test_load_config_vault_root_from_env(tmp_path):
     cfg_path = tmp_path / "config.json"
-    cfg_path.write_text(json.dumps({"vault_root": "/Projects/vault"}))
+    cfg_path.write_text(json.dumps({"vault_root": "/vault"}))
     env = {"RAINDROP_TOKEN": "rt", "DROPBOX_REFRESH_TOKEN": "dr", "DROPBOX_APP_KEY": "k", "DROPBOX_APP_SECRET": "s",
-           "GROQ_API_KEY": "g", "CLAUDE_CODE_OAUTH_TOKEN": "c", "VAULT_ROOT": "/Projects/vault-sandbox"}
+           "GROQ_API_KEY": "g", "CLAUDE_CODE_OAUTH_TOKEN": "c", "VAULT_ROOT": "/vault-sandbox"}
     cfg = load_config(cfg_path, env)
-    assert cfg.vault_root == "/Projects/vault-sandbox"
+    assert cfg.vault_root == "/vault-sandbox"
 
 def test_load_config_work_dir_from_env(tmp_path):
     cfg_path = tmp_path / "config.json"

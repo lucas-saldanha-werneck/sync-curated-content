@@ -11,7 +11,7 @@
       "claims": {"type": "array", "maxItems": 7, "items": {"type": "object", "additionalProperties": false,
         "required": ["page", "anchor", "text"],
         "properties": {"page": {"type": "string", "pattern": "^wiki/[a-z0-9-]+\\.md$"},
-                       "anchor": {"type": "string", "maxLength": 200, "description": "linha exata (heading ## ou ###) da página onde inserir; string vazia = fim do arquivo"},
+                       "anchor": {"type": "string", "maxLength": 200, "description": "exact line (## or ### heading) of the page to insert under; empty string = end of the file"},
                        "text": {"type": "string", "maxLength": 600}}}},
       "new_page": {"anyOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["name", "summary", "body"],
         "properties": {"name": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "summary": {"type": "string", "maxLength": 200}, "body": {"type": "string", "maxLength": 6000}}}]},

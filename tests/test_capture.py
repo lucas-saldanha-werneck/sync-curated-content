@@ -63,7 +63,7 @@ def test_capture_raw_name_collision_other_id(tmp_path):
     _seed_raw(store, raw_path, b"---\nraindrop_id: 999\n---\nx")
     assert capture_one(ITEM, d, tmp_path) == "erro"
     assert any(p.endswith("r5.erro.json") for p in store._client.files)
-    assert d.raindrop.puts[-1] == (["sr:erro"], ["sr:raw", "sr:retry"])
+    assert d.raindrop.puts[-1] == (["sr:error"], ["sr:raw", "sr:retry"])
     assert not any(p.endswith("r5.captured.json") for p in store._client.files)
 
 def test_capture_raw_exists_same_id_is_accepted(tmp_path):
@@ -86,7 +86,7 @@ def test_capture_get_failure_falls_back_to_item(tmp_path):
 
 def test_capture_success_resets_retry_counter_for_distill_phase(tmp_path):
     # Codex #2: captura e destilação compartilham a coluna `retries` do journal; captura que precisou de retries
-    # não pode gastar o orçamento da destilação (senão 1 tropeço na 1ª destilação já vira sr:erro).
+    # não pode gastar o orçamento da destilação (senão 1 tropeço na 1ª destilação já vira sr:error).
     d, store = deps(tmp_path, FetchResult(platform="youtube", text="c" * 40, method="captions"))
     d.journal.upsert_item(ITEM["id"], state="retry", retries=2)                 # 2 retries de captura já gastos
     assert capture_one(ITEM, d, tmp_path) == "captured"

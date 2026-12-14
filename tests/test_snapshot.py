@@ -5,8 +5,8 @@ from tests.test_dropbox_store import make as make_store
 
 def test_pull_reads_wiki_and_claude_md():
     store = make_store(); cfg = Config()
-    store.add("/Projects/vault/wiki/a.md", b"# A"); store.add("/Projects/vault/wiki/log/2026-09_curated.md", b"log"); store.add("/Projects/vault/CLAUDE.md", b"regras")
-    store.add("/Projects/vault/wiki/img.png", b"\x89PNG")
+    store.add("/vault/wiki/a.md", b"# A"); store.add("/vault/wiki/log/2026-09_curated.md", b"log"); store.add("/vault/CLAUDE.md", b"regras")
+    store.add("/vault/wiki/img.png", b"\x89PNG")
     snap = Snapshot(store, cfg).pull()
     assert set(snap.files) == {"wiki/a.md", "wiki/log/2026-09_curated.md", "CLAUDE.md"}
     assert snap.files["wiki/a.md"][0] == b"# A" and snap.files["wiki/a.md"][1]
@@ -16,9 +16,9 @@ def test_pull_skips_contatos_and_does_not_count_them():
     """wiki/contatos/ são milhares de páginas automáticas (ecosystem-knowledge): não entram no snapshot
     nem contam para o MAX_FILES — senão todo lote aborta (2026-09-30, 4.685 .md > 300)."""
     store = make_store(); cfg = Config()
-    store.add("/Projects/vault/wiki/a.md", b"# A"); store.add("/Projects/vault/CLAUDE.md", b"regras")
+    store.add("/vault/wiki/a.md", b"# A"); store.add("/vault/CLAUDE.md", b"regras")
     for i in range(Snapshot.MAX_FILES + 5):
-        store.add(f"/Projects/vault/wiki/contatos/c{i}.md", b"auto")
+        store.add(f"/vault/wiki/contatos/c{i}.md", b"auto")
     snap = Snapshot(store, cfg).pull()
     assert set(snap.files) == {"wiki/a.md", "CLAUDE.md"}
 
@@ -28,7 +28,7 @@ def test_pull_fails_loud_without_claude_md():
     Agora o lote aborta com mensagem clara; 3 seguidos derrubam o health (lotes_abortando)."""
     import pytest
     store = make_store(); cfg = Config()
-    store.add("/Projects/vault/wiki/a.md", b"# A")
+    store.add("/vault/wiki/a.md", b"# A")
     with pytest.raises(RuntimeError, match="CLAUDE.md"):
         Snapshot(store, cfg).pull()
 

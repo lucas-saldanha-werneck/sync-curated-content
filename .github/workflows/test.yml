@@ -4,6 +4,13 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pinned: a new Claude Code release must not change the result without a commit here
+      - run: npm i -g @anthropic-ai/claude-code@2.1.346
+      - run: claude plugin validate .
   pytest:
     runs-on: ubuntu-latest
     steps:
@@ -18,17 +25,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y zsh
-      - name: hook do Mac (curated-suggest.sh)
+      - name: optional hook (curated-suggest.sh)
         run: bash tests/test_hook.sh
-      - name: scripts do host (egress, health-stale, teto)
+      - name: server scripts (egress, health-stale, teto)
         run: bash tests/test_host.sh
+      - name: helper and deploy scripts
+        run: bash -n scripts/scc-remote.sh && zsh -n deploy.sh && bash tests/test_remote.sh
   container:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: imagem constrói com as versões fixas
+      - name: image builds with the pinned versions
         run: docker build -t sync-raindrop:ci .
-      - name: binários e bgutil dentro da imagem
+      - name: binaries and bgutil inside the image
         run: |
           docker run --rm --entrypoint sh sync-raindrop:ci -c '
             set -e

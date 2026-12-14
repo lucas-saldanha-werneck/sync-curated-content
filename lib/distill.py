@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, os, pwd, shutil, signal, subprocess
 from pathlib import Path
 from lib.snapshot import Snap
+from lib import i18n
 
 
 class DistillError(Exception): ...
@@ -95,7 +96,7 @@ def build_workspace(ws: Path, snap: Snap, raws: dict[str, bytes], frames: dict[s
                 os.chmod(f, 0o660 if priv else 0o640)      # o claude reescreve o que está em .cc/.home
         os.chown(ws, -1, gid); os.chmod(ws, 0o750)
     except PermissionError as e:
-        raise RuntimeError(f"workspace não pôde ser entregue ao grupo app-claude (app é membro do grupo?): {e}") from e
+        raise RuntimeError(f"workspace could not be handed to group app-claude (is app a member of the group?): {e}") from e
     return ws
 
 
@@ -156,7 +157,7 @@ def run_claude(ws: Path, cfg, token: str, prompt: str, schema_path: Path, runner
     try:
         data = json.loads(p.stdout)
     except json.JSONDecodeError as e:
-        raise DistillError(f"saída não é JSON: {p.stdout[-300:]}") from e
+        raise DistillError(f"output is not JSON: {p.stdout[-300:]}") from e
 
     so = data.get("structured_output")
     if not isinstance(so, dict):
@@ -168,12 +169,16 @@ def run_claude(ws: Path, cfg, token: str, prompt: str, schema_path: Path, runner
             except json.JSONDecodeError:
                 so = None
     if not isinstance(so, dict) or "items" not in so:
-        raise DistillError(f"sem structured_output: {str(data)[:300]}")
+        raise DistillError(f"no structured_output: {str(data)[:300]}")
     return so
 
 
-def render_prompt(template: str, items: list[dict], pages: list[str], triggers_vocab: list[str], types_vocab: list[str]) -> str:
-    return (template.replace("{{PAGES}}", ", ".join(f"`{p}`" for p in pages))
+def render_prompt(template: str, items: list[dict], pages: list[str], triggers_vocab: list[str], types_vocab: list[str],
+                  hub_pages: list[str] | None = None) -> str:
+    hubs = ", ".join(f"`{h.rsplit('/', 1)[-1]}`" for h in (hub_pages or []))
+    return (template.replace("{{OWNER}}", i18n.owner())
+                    .replace("{{HUBS_RULE}}", i18n.t("hubs_rule", hubs=hubs) if hubs else "")
+                    .replace("{{PAGES}}", ", ".join(f"`{p}`" for p in pages))
                     .replace("{{TRIGGERS}}", ", ".join(triggers_vocab))
                     .replace("{{TYPES}}", ", ".join(types_vocab))
                     .replace("{{ITEMS}}", json.dumps(items, ensure_ascii=False, indent=1)))

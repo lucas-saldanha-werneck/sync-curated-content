@@ -28,7 +28,7 @@ def test_insert_after_anchor():
 def test_plan_ops_builds_marked_blocks_catalog_and_log():
     m = plan_ops(OUT, snap(), ITEMS, Config(), "run1", "2026-09-11", {"inversor", "solar"})
     paths = {o.path for o in m.ops}
-    assert "wiki/energia-e-recarga.md" in paths and "wiki/ferramentas-e-ideias.md" in paths and "wiki/log/2026-09_curated.md" in paths
+    assert "wiki/energia-e-recarga.md" in paths and "wiki/tools-and-ideas.md" in paths and "wiki/log/2026-09_curated.md" in paths
     page = [o for o in m.ops if o.path == "wiki/energia-e-recarga.md"][0]
     assert page.kind == "update" and page.rev_before == "rev1" and marker(1, "2026-09-11", "run1").encode() in page.after
     assert b"raw/curated/2026-09-10_youtube-fonte-a-r1.md" in page.after      # claim cita o raw
@@ -72,7 +72,7 @@ def test_plan_ops_retry_does_not_leak_partial_edits_into_shared_page():
     page_ops = [o for o in m.ops if o.path == "wiki/energia-e-recarga.md"]
     assert page_ops == []
     # catálogo e log também não devem ter sido gerados para um item que falhou
-    assert not [o for o in m.ops if o.path == "wiki/ferramentas-e-ideias.md"]
+    assert not [o for o in m.ops if o.path == "wiki/tools-and-ideas.md"]
     assert not [o for o in m.ops if o.path == "wiki/log/2026-09_curated.md"]
 
 
@@ -83,15 +83,15 @@ def test_plan_ops_limit_delta():
 
 
 def test_apply_cas_and_journal(tmp_path):
-    store = make_store(); store.add("/Projects/vault/wiki/energia-e-recarga.md", PAGE)
-    ok, rev, _ = store.exists("/Projects/vault/wiki/energia-e-recarga.md")
+    store = make_store(); store.add("/vault/wiki/energia-e-recarga.md", PAGE)
+    ok, rev, _ = store.exists("/vault/wiki/energia-e-recarga.md")
     s = Snap({"wiki/energia-e-recarga.md": (PAGE, rev), "CLAUDE.md": (b"", "r0")})
     m = plan_ops(OUT, s, ITEMS, Config(), "run1", "2026-09-11", {"inversor", "solar"})
     j = Journal(tmp_path / "j.db"); j.start_run("distill", [1])
     m2 = apply(m, store, j, Config())
     assert all(o.rev_after for o in m2.ops)
-    data, _ = store.download("/Projects/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in data
-    assert store.exists("/Projects/vault/wiki/log/2026-09_curated.md")[0]
+    data, _ = store.download("/vault/wiki/energia-e-recarga.md"); assert b"curated:r1" in data
+    assert store.exists("/vault/wiki/log/2026-09_curated.md")[0]
     assert set(m2.per_item[1]["done"]) == {"claims", "catalog", "log"}
 
 
@@ -125,7 +125,7 @@ def test_plan_ops_bad_id_does_not_abort_batch():
 def test_apply_conflict_propagates(tmp_path):
     from lib.dropbox_store import ConflictError
 
-    store = make_store(); store.add("/Projects/vault/wiki/energia-e-recarga.md", PAGE)
+    store = make_store(); store.add("/vault/wiki/energia-e-recarga.md", PAGE)
     s = Snap({"wiki/energia-e-recarga.md": (PAGE, "rev-velho"), "CLAUDE.md": (b"", "r0")})
     m = plan_ops(OUT, s, ITEMS, Config(), "run1", "2026-09-11", {"inversor", "solar"})
     with pytest.raises(ConflictError):
@@ -211,13 +211,13 @@ def test_supersedes_marks_old_text_on_valid_page():
 @pytest.mark.parametrize("bad_page,extra", [
     ("CLAUDE.md", {}),                                                            # fora de wiki/
     ("wiki/2olhares.md", {"wiki/2olhares.md": (b"# hub\nregra importante do vault\n", "h1")}),   # hub
-    ("wiki/ferramentas-e-ideias.md", {"wiki/ferramentas-e-ideias.md": (b"regra importante do vault\n", "c1")}),  # catálogo
+    ("wiki/tools-and-ideas.md", {"wiki/tools-and-ideas.md": (b"regra importante do vault\n", "c1")}),  # catálogo
     ("wiki/log/2026-09_curated.md", {"wiki/log/2026-09_curated.md": (b"regra importante do vault\n", "l1")}),     # log
     ("wiki/nao-existe.md", {}),                                                   # fora do snapshot
 ])
 def test_supersedes_refuses_protected_or_unknown_pages(bad_page, extra):
     out = _with_supersedes(bad_page, "regra importante do vault")
-    m = plan_ops(out, _snap_with(extra), ITEMS, Config(), "run1", "2026-09-11", {"inversor", "solar"})
+    m = plan_ops(out, _snap_with(extra), ITEMS, Config(hub_pages=["wiki/2olhares.md"]), "run1", "2026-09-11", {"inversor", "solar"})
     assert m.per_item[1]["decision"] == "retry"
     assert not [o for o in m.ops if o.path == bad_page]
 

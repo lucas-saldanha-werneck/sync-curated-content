@@ -4,6 +4,7 @@ import json, re, unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from lib.fetch_types import FetchResult
+from lib import i18n
 
 CTRL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\u200b-\u200f\u2028\u2029\ufeff]")
 
@@ -20,7 +21,7 @@ def raw_relpath(item: dict, platform: str, tz: str, generation: int = 0) -> str:
     """Caminho do raw. Raw é imutável: a recaptura (geração > 0) grava um arquivo PRÓPRIO
     em vez de sobrescrever o antigo, que fica como histórico do que a origem entregou."""
     created = datetime.fromisoformat(item["created"].replace("Z", "+00:00")).astimezone(ZoneInfo(tz))
-    base = f"raw/curated/{created:%Y-%m-%d}_{platform}-{slugify(item.get('title') or '', 'sem-titulo')}-r{item['id']}"
+    base = f"raw/curated/{created:%Y-%m-%d}_{platform}-{slugify(item.get('title') or '', i18n.t('untitled'))}-r{item['id']}"
     return f"{base}.md" if generation == 0 else f"{base}.g{generation}.md"
 
 def frames_reldir(raw_rel: str) -> str:
@@ -42,8 +43,8 @@ def render_raw(item: dict, fr: FetchResult, platform: str, raw_rel: str, frame_n
         lines += ["frames: []"]
     lines += [f"origem: {_y(origem)}", "ingested: true", "---", ""]
     body = [f"# {sanitize_control_chars(fr.title or item.get('title') or item['link'])}", ""]
-    if item.get("note"): body += ["## Nota do Lucas", sanitize_control_chars(item["note"]), ""]
-    if item.get("excerpt"): body += ["## Resumo do Raindrop", sanitize_control_chars(item["excerpt"]), ""]
-    body += ["## Conteúdo", sanitize_control_chars(fr.text) if fr.text else f"_(sem conteúdo: {fr.error or fr.method})_", ""]
+    if item.get("note"): body += [i18n.t("note_heading"), sanitize_control_chars(item["note"]), ""]
+    if item.get("excerpt"): body += [i18n.t("excerpt_heading"), sanitize_control_chars(item["excerpt"]), ""]
+    body += [i18n.t("content_heading"), sanitize_control_chars(fr.text) if fr.text else i18n.t("no_content", why=fr.error or fr.method), ""]
     body += ["## Raindrop (JSON)", "```json", json.dumps(item.get("raw", {}), ensure_ascii=False, indent=1), "```", ""]
     return "\n".join(lines + body)

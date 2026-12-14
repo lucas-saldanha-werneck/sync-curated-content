@@ -33,7 +33,7 @@ def test_pdf_page_limit(tmp_path):
         class P: returncode = 0; stdout = "Pages: 5\n" if cmd[0] == "pdfinfo" else "texto"
         return P()
     r = fetch_pdf("https://x.com/a.pdf", tmp_path, cfg, opener=lambda u, **k: (b"%PDF-1.4", u, {}), run=run)
-    assert r.method == "none" and "páginas" in r.error
+    assert r.method == "none" and "pages" in r.error
 
 
 def test_pdf_missing_poppler_returns_none(tmp_path):

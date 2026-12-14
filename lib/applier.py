@@ -7,10 +7,10 @@ from dataclasses import dataclass, field
 
 from lib.grammar import GrammarError, validate_text, validate_triggers, validate_type
 from lib.snapshot import Snap
+from lib import i18n
 
 class LimitError(Exception): ...
 
-HUBS = {"wiki/2olhares.md", "wiki/luxvolt.md", "wiki/pessoal.md"}
 WIKI_PAGE_RE = re.compile(r"^wiki/[a-z0-9-]+\.md$")   # mesmo `pattern` de claims[].page/supersedes[].page no schema
 NEW_PAGE_RE = re.compile(r"^[a-z0-9-]{3,60}$")        # mesmo `pattern` de new_page.name no schema
 MIN_OLD_TEXT = 8                                       # old_text vazio/curto casaria em qualquer lugar (vazio = topo do arquivo)
@@ -63,18 +63,20 @@ def safe_title(title) -> str:
     return " ".join(t.split())[:80]
 
 
-TAIL_HEADINGS = ("## fontes", "## ver também")
+def _tail_headings() -> tuple:
+    return tuple(h.lower() for h in i18n.t("tail_headings"))
 
 
 def insert_after_anchor(text: str, anchor: str, block: str) -> str | None:
-    if anchor == "" or anchor.strip().lower() in TAIL_HEADINGS:
+    tail = _tail_headings()
+    if anchor == "" or anchor.strip().lower() in tail:
         # sem âncora (ou âncora "Fontes"/"Ver também"): entra antes do bloco final dessas seções, nunca dentro dele (bug 2026-10-02)
         lines = text.rstrip("\n").split("\n")
         cut = len(lines)
         for i in range(len(lines) - 1, -1, -1):
             h = lines[i].strip().lower()
             if h.startswith("## "):
-                if h not in TAIL_HEADINGS:
+                if h not in tail:
                     break
                 cut = i
         if cut == len(lines):
@@ -97,9 +99,7 @@ def _cell(s) -> str:
 
 
 def render_catalog(entries: list[dict]) -> bytes:
-    head = ["# Ferramentas e ideias (curadoria automática)", "",
-            "Gerado por `sync-raindrop` a partir de `raw/curated/_catalog/`. Não editar à mão: é regenerado a cada lote.", "",
-            "| Data | Nome | Tipo | Para que serve | Quando usar | Gatilhos | Raw | ⚡ |", "|---|---|---|---|---|---|---|---|"]
+    head = [i18n.t("catalog_title"), "", i18n.t("catalog_intro"), "", i18n.t("catalog_header"), "|---|---|---|---|---|---|---|---|"]
     rows = []
     # decisão "skip" grava "catalog": null — não tem linha no catálogo e não pode derrubar a regeração (bug 2026-09-11)
     entries = [e for e in entries if isinstance(e.get("catalog"), dict)]
@@ -116,6 +116,7 @@ def render_catalog(entries: list[dict]) -> bytes:
 def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str, triggers_vocab: set[str],
              existing_catalog: list | None = None) -> Manifest:
     m = Manifest(run_id=run_id)
+    hubs = set(getattr(cfg, "hub_pages", None) or [])   # owner's hub pages: links only, never claims
     files = {rel: bytearray(data) for rel, (data, _r) in snap.files.items()}
     revs = {rel: r for rel, (_d, r) in snap.files.items()}
     touched: dict[str, set] = {}
@@ -127,11 +128,11 @@ def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str
         try:
             iid = int(it["raindrop_id"])
         except (KeyError, TypeError, ValueError):
-            m.warnings.append(f"r-1: raindrop_id inválido ou ausente: {it.get('raindrop_id')!r}")
+            m.warnings.append(f"r-1: raindrop_id invalid or missing: {it.get('raindrop_id')!r}")
             continue                                        # id malformado não pode abortar o lote inteiro
         info = items.get(iid)
         if not info:
-            m.warnings.append(f"r{iid}: item desconhecido na saída")
+            m.warnings.append(f"r{iid}: unknown item in the output")
             continue
         src = info.get("link")
         raw_rel = info.get("raw")
@@ -179,21 +180,21 @@ def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str
                 for c in it.get("claims", []):
                     page = c["page"]
                     # repete o `pattern` do schema: a saída pode vir pelo fallback sem validação do CLI (`result` em texto)
-                    if (not isinstance(page, str) or not WIKI_PAGE_RE.match(page) or page in HUBS
+                    if (not isinstance(page, str) or not WIKI_PAGE_RE.match(page) or page in hubs
                             or page == cfg.catalog_page or page not in files):
-                        raise GrammarError(f"página inválida: {page}")
+                        raise GrammarError(f"invalid page: {page}")
                     text = _one_line(validate_text(c["text"], 600, pages_allowed, source_url=src))
                     blocks.setdefault(page, []).append((c.get("anchor", ""), f"- {text} ([raw]({'../' + raw_rel}))"))
 
                 if it.get("new_page"):
                     np = it["new_page"]
                     if not isinstance(np.get("name"), str) or not NEW_PAGE_RE.match(np["name"]):
-                        raise GrammarError(f"nome de página nova inválido: {np.get('name')!r}")
+                        raise GrammarError(f"invalid new page name: {np.get('name')!r}")
                     rel = f"wiki/{np['name']}.md"
                     already = files.get(rel)                                 # snapshot: bytearray da página, ou None
                     own = already is not None and f"<!-- curated:r{iid} ".encode() in bytes(already)
-                    if rel in HUBS or rel == cfg.catalog_page or (already is not None and not own):
-                        raise GrammarError(f"página nova já existe: {rel}")     # colisão real: existe e não tem o marcador deste item
+                    if rel in hubs or rel == cfg.catalog_page or (already is not None and not own):
+                        raise GrammarError(f"new page already exists: {rel}")     # colisão real: existe e não tem o marcador deste item
                     # re-plan após conflito: este item já criou a página NESTE lote → não recria, mas segue com
                     # claims/catálogo/log (o `continue` antigo pulava o item inteiro). Página de lote anterior do
                     # mesmo item (retry/redo) é regerada com o conteúdo novo.
@@ -218,7 +219,7 @@ def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str
                         block = f"{mk}\n{line}"
                         new = insert_after_anchor(txt, anchor, block)
                         if new is None:
-                            raise GrammarError(f"âncora não encontrada em {page}: {anchor!r}")
+                            raise GrammarError(f"anchor not found in {page}: {anchor!r}")
                         txt = new
                     item_files[page] = bytearray(txt.encode("utf-8"))
                     item_touched.add(page)
@@ -228,9 +229,9 @@ def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str
                 for sp in it.get("supersedes", []):
                     page = sp["page"]
                     # mesma barreira dos claims, mais catálogo e logs: o modelo não pode riscar CLAUDE.md, hubs ou logs
-                    if (not isinstance(page, str) or not WIKI_PAGE_RE.match(page) or page in HUBS
+                    if (not isinstance(page, str) or not WIKI_PAGE_RE.match(page) or page in hubs
                             or page == cfg.catalog_page or page.startswith("wiki/log/") or page not in files):
-                        raise GrammarError(f"supersedes: página inválida: {page}")
+                        raise GrammarError(f"supersedes: invalid page: {page}")
                     if not isinstance(sp["old_text"], str) or len(sp["old_text"].strip()) < MIN_OLD_TEXT:
                         raise GrammarError(f"supersedes: old_text vazio ou curto demais em {page}")
                     base = item_files[page] if page in item_files else files.get(page)
@@ -242,7 +243,7 @@ def plan_ops(output: dict, snap: Snap, items: dict, cfg, run_id: str, today: str
                         item_files[page] = bytearray(txt.encode())
                         item_touched.add(page)
                     else:
-                        m.warnings.append(f"r{iid}: supersedes não encontrado em {page}")
+                        m.warnings.append(f"r{iid}: supersedes not found in {page}")
         except (GrammarError, KeyError, TypeError) as e:
             pi["decision"] = "retry"
             pi["error"] = f"{type(e).__name__}: {e}"

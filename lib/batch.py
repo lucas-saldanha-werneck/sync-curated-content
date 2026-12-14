@@ -10,6 +10,7 @@ from lib.applier import LimitError, apply, plan_ops
 from lib.distill import DistillError, build_workspace, render_prompt, run_claude as _run_claude
 from lib.dropbox_store import ConflictError
 from lib.queue import is_nowiki
+from lib.config import service_tags
 from lib.records import capture_kind, gen_kind
 from lib.snapshot import Snap
 
@@ -55,6 +56,7 @@ def should_run(pending: list, first_pending_ts, now: datetime, cfg, runs_today: 
 def _tag(deps, iid, add, remove, note=None):
     if os.environ.get("SR_DRY_TAGS"):
         return
+    add, remove = service_tags(deps.cfg, add), service_tags(deps.cfg, remove)
     try:
         deps.raindrop.merge_tags(iid, add, remove, note)
     except Exception as e:
@@ -117,7 +119,7 @@ def _run_batch(item_ids: list[int], deps: BatchDeps, work: Path, run_id: str) ->
     ws = build_workspace(Path(work) / run_id, snap, raws, frames)
     pages = sorted(rel for rel in snap.files if rel.startswith("wiki/") and rel.endswith(".md") and not rel.startswith("wiki/log/"))
     prompt = render_prompt(deps.prompt_template, [{k: v for k, v in i.items() if k in ("raindrop_id", "raw", "note", "title", "tags", "method")} for i in items.values()],
-                           pages, sorted(deps.triggers_vocab), cfg.types_vocab)
+                           pages, sorted(deps.triggers_vocab), cfg.types_vocab, getattr(cfg, "hub_pages", None))
     try:
         output = deps.run_claude(ws, cfg, deps.token, prompt, deps.schema_path)
     except DistillError as e:
@@ -177,15 +179,15 @@ def _run_batch(item_ids: list[int], deps: BatchDeps, work: Path, run_id: str) ->
         pi["done"] = sorted(done)
         missing = set(pi["required"]) - done
         if missing:
-            res["warnings"].append(f"r{iid}: faltou {missing}")
-            _retry_or_escalate(deps, cfg, res, iid, f"incompleto: faltou {sorted(missing)}")
+            res["warnings"].append(f"r{iid}: missing {missing}")
+            _retry_or_escalate(deps, cfg, res, iid, f"incomplete: missing {sorted(missing)}")
             continue
         kinds = deps.records.kinds(iid)
         deps.records.write(iid, gen_kind("distill", kinds), {"decision": pi["decision"], "pages": pi["pages"], "catalog": pi["catalog"], "raw": info["raw"], "date": today, "run_id": run_id})
         final = {"wiki": "wiki", "parcial": "parcial", "skip": "skip"}[pi["decision"]]
         deps.records.write(iid, gen_kind(final, kinds), {"pages": pi["pages"], "run_id": run_id, "reason": pi.get("reason")})
         deps.journal.upsert_item(iid, state=final)
-        note = ("→ wiki: " + ", ".join(f"[[{p[5:-3]}]]" for p in pi["pages"])) if pi["pages"] else (f"sr:{final}: {pi.get('reason','')}" if final != "wiki" else None)
+        note = ("→ wiki: " + ", ".join(f"[[{p[5:-3]}]]" for p in pi["pages"])) if pi["pages"] else (f"{service_tags(cfg, ['sr:' + final])[0]}: {pi.get('reason','')}" if final != "wiki" else None)
         _tag(deps, iid, [f"sr:{final}"], ["sr:raw", "sr:retry"], note)
         res["items"][iid] = final
     deps.journal.finish_run(run_id, "ok", {k: v for k, v in res.items() if k != "items"} | {"items": {str(k): v for k, v in res["items"].items()}})

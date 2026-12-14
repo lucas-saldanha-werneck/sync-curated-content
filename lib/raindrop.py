@@ -55,7 +55,7 @@ class RaindropClient:
                 out.append(it)
             page += 1
             time.sleep(0.6)
-        print(f"raindrop: list_all parou no teto de {max_pages} páginas ({len(out)} itens); itens mais antigos ficaram de fora",
+        print(f"raindrop: list_all stopped at the cap of {max_pages} pages ({len(out)} items); older items were left out",
               file=sys.stderr, flush=True)
         return out
 
@@ -68,7 +68,7 @@ class RaindropClient:
         """A API só aceita a lista inteira de tags (PUT). Relê logo antes de gravar e refaz a conta se as tags ou
         a nota mudaram nesse meio-tempo (edição do usuário no app), para não apagar o que ele acabou de pôr."""
         def body_for(cur):
-            tags = [t for t in cur["tags"] if not (t.startswith("sr:") and t in remove)]
+            tags = [t for t in cur["tags"] if t not in remove]   # remove = only the service's own state tags
             for t in add:
                 if t not in tags: tags.append(t)
             body = {"tags": tags}

@@ -16,7 +16,7 @@ def test_render_raw_frontmatter_and_sections():
     fr = FetchResult(platform="youtube", text="fala​ do vídeo", method="captions", title="T", author="A", duration_s=120)
     md = render_raw(ITEM, fr, "youtube", "raw/curated/x-r77.md", ["01_0000.jpg"])
     assert md.startswith("---\n") and "raindrop_id: 77" in md and 'transcript_method: "captions"' in md and "ingested: true" in md
-    assert "## Nota do Lucas\nver p/ LuxVolt" in md and "fala do vídeo" in md and "​" not in md
+    assert "## Nota do Ana\nver p/ LuxVolt" in md and "fala do vídeo" in md and "​" not in md
     assert '"_id": 77' in md and "frames:\n  - 01_0000.jpg" in md
 
 def test_frontmatter_strings_are_quoted():

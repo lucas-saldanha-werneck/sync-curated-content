@@ -11,7 +11,7 @@
 # Roda como root, mas a pasta é do uid do container (10001): nada de gravar "$F.tmp" lá dentro (um symlink
 # plantado faria o root escrever onde o container quisesse). O temporário nasce na pasta-mãe (do root, mesma
 # partição) e entra no lugar por rename(2), que troca a entrada e nunca segue symlink.
-F="${SR_HEALTH_FILE:-/opt/files/public/sync-raindrop/health.json}"
+F="${SR_HEALTH_FILE:-/opt/sync-curated-content/public/health.json}"
 STALE_AFTER=1200
 if [ ! -f "$F" ] || [ $(( $(date +%s) - $(stat -c %Y "$F" 2>/dev/null || stat -f %m "$F") )) -gt "$STALE_AFTER" ]; then
   P="$(dirname "$(dirname "$F")")"

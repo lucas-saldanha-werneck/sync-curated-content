@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses, multiprocessing as mp, os, pwd, queue, re, signal, sys, time, urllib.parse
 from pathlib import Path
 from lib.fetch_types import FetchResult
+from lib import i18n
 from lib.net_guard import check_url
 
 # o worker isolado recebe uma cópia do cfg SEM estes campos (cada fetcher recebe só a chave de que precisa, por argumento)
@@ -57,7 +58,7 @@ def _hand_work_dir_to_app_fetch(work: Path) -> None:
     try:
         os.chown(work, -1, pw.pw_gid); os.chmod(work, 0o2770)
     except PermissionError as e:
-        raise RuntimeError(f"work dir não pôde ser entregue ao grupo app-fetch (app é membro do grupo?): {e}") from e
+        raise RuntimeError(f"work dir could not be handed to group app-fetch (is app a member of the group?): {e}") from e
 
 
 def _drop_privileges():
@@ -118,7 +119,7 @@ def _run_isolated(fn, args, kwargs, timeout_s: int, env: dict):
                         break
                     except queue.Empty:
                         p.join(5)
-                        return f"erro: processo morreu sem resultado (exit {p.exitcode})"
+                        return f"error: process died without a result (exit {p.exitcode})"
                 if time.monotonic() > deadline:
                     try:
                         os.killpg(p.pid, signal.SIGKILL)   # mata o grupo inteiro (worker + netos yt-dlp/ffmpeg)
@@ -131,7 +132,7 @@ def _run_isolated(fn, args, kwargs, timeout_s: int, env: dict):
         p.join(5)
         if p.is_alive():
             p.kill(); p.join(5)
-        return val if status == "ok" else f"erro: {val}"
+        return val if status == "ok" else f"error: {val}"
     finally:
         try:
             q.close(); q.join_thread()
@@ -198,7 +199,7 @@ def fetch(item: dict, work: Path, cfg, secrets: dict, journal, fns: dict | None 
                 v = f"{type(e).__name__}: {e}"
         if not isinstance(v, str) and v is not None:
             if v.text:
-                res.text += "\n\nTranscrição do vídeo: " + v.text; res.frames = v.frames; res.duration_s = v.duration_s
+                res.text += "\n\n" + i18n.t_for(getattr(cfg, "language", "en"), "video_transcript") + v.text; res.frames = v.frames; res.duration_s = v.duration_s
                 res.extra["video_method"] = v.method
             if journal and v.method == "groq" and v.duration_s:
                 journal.add_groq_seconds(int(v.duration_s))

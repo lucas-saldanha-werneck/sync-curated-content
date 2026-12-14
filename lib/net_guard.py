@@ -20,22 +20,22 @@ def check_url(url: str, resolver: Callable = socket.getaddrinfo) -> tuple[str, s
     """Validates URL and returns (hostname, pinned_ip)."""
     p = urllib.parse.urlsplit(url)
     if p.scheme not in ("http", "https") or not p.hostname:
-        raise BlockedURL(f"esquema/host inválido: {url}")
+        raise BlockedURL(f"invalid scheme/host: {url}")
     # Check if hostname is an IP literal and validate it directly
     try:
         ip = ipaddress.ip_address(p.hostname)
         if not is_public_ip(str(ip)):
-            raise BlockedURL(f"{p.hostname} é um IP privado")
+            raise BlockedURL(f"{p.hostname} is a private IP")
         return p.hostname, str(ip)
     except ValueError:
         pass  # Not an IP literal, continue with DNS resolution
     try:
         infos = resolver(p.hostname, p.port or (443 if p.scheme == "https" else 80))
     except OSError as e:
-        raise BlockedURL(f"DNS falhou para {p.hostname}: {e}")
+        raise BlockedURL(f"DNS failed for {p.hostname}: {e}")
     ips = {i[4][0] for i in infos}
     if not ips or not all(is_public_ip(ip) for ip in ips):
-        raise BlockedURL(f"{p.hostname} resolve para IP não público: {sorted(ips)}")
+        raise BlockedURL(f"{p.hostname} resolves to a non-public IP: {sorted(ips)}")
     return p.hostname, next(iter(ips))
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -91,7 +91,7 @@ def safe_open(url: str, timeout: int = 30, max_redirects: int = 5, headers: dict
                     status = getattr(r, "status", 200)
                     if status in (301, 302, 303, 307, 308):
                         loc = r.headers.get("Location")
-                        if not loc: raise BlockedURL("redirect sem Location")
+                        if not loc: raise BlockedURL("redirect without Location")
                         cur = urllib.parse.urljoin(cur, loc); continue
                     body = r.read(MAX_BYTES + 1)
                     if len(body) > MAX_BYTES: raise BlockedURL("resposta > 50 MB")
@@ -114,7 +114,7 @@ def safe_open(url: str, timeout: int = 30, max_redirects: int = 5, headers: dict
                     status = getattr(r, "status", 200)
                     if status in (301, 302, 303, 307, 308):
                         loc = r.headers.get("Location")
-                        if not loc: raise BlockedURL("redirect sem Location")
+                        if not loc: raise BlockedURL("redirect without Location")
                         cur = urllib.parse.urljoin(cur, loc); continue
                     body = r.read(MAX_BYTES + 1)
                     if len(body) > MAX_BYTES: raise BlockedURL("resposta > 50 MB")
