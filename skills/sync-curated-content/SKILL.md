@@ -1,6 +1,6 @@
 ---
 name: sync-curated-content
-description: Controls the curated-content service on your server (Raindrop saves → wiki in your vault). Use when the user says "sync raindrop", "sync curated", "curated content", "raindrop status", "what went into the wiki", "retry raindrop", "undo batch", "backfill raindrop", or asks to check, force, reprocess or undo the curated-content sync.
+description: Runs the Raindrop-to-wiki service - status, retry, undo, backfill. Use for "sync curated", "raindrop status" or "what went into the wiki".
 metadata:
   author: Lucas Saldanha Werneck
   tags: [raindrop, curated-content, wiki, vault, docker]

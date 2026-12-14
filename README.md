@@ -3,7 +3,8 @@
 [![CI](https://github.com/lucas-saldanha-werneck/sync-curated-content/actions/workflows/test.yml/badge.svg)](https://github.com/lucas-saldanha-werneck/sync-curated-content/actions/workflows/test.yml)
 [![License](https://img.shields.io/github/license/lucas-saldanha-werneck/sync-curated-content)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
-<!-- SCORE_BADGES -->
+[![plugin score](https://img.shields.io/badge/plugin%20score-100%20A-brightgreen)](https://github.com/NVIDIA/SkillEvaluator)
+[![skill score](https://img.shields.io/badge/skill%20score-100%20A-brightgreen)](https://github.com/NVIDIA/SkillEvaluator)
 
 You save links in Raindrop as you always do. A small service on your own server reads each new item, fetches the
 article, video or post, has Claude pull out the few facts worth keeping, and files them into the right pages of
@@ -109,6 +110,24 @@ The skill runs these through `scripts/scc-remote.sh`; you can run them yourself 
 `hooks/curated-suggest.sh` is not turned on by the plugin. To get catalog suggestions while you work, add it as a
 `UserPromptSubmit` hook (and as a `SessionStart` hook with `--status`) with `SR_VAULT` set to your local vault
 folder and `SR_CATALOG_PAGE` to your catalog page.
+
+## Limitations
+
+- Raindrop is the only source, and Dropbox (through rclone) the only vault storage.
+- The service needs a Linux server with Docker; the skill only talks to it over SSH.
+- Distillation uses your Claude subscription (or monthly API credit), up to `max_batches_per_day` batches.
+- Video transcription uses Groq's free quota (`groq_daily_seconds`); YouTube may block a data-center IP, which is
+  what `SCC_YTDLP_PROXY` and the Apify fallback are for.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| The skill says it is not set up | Create `~/.config/sync-curated-content/remote.env` from `remote.env.example` |
+| An item has the error tag | Read `raw/curated/_state/status.md`, then `retry <id>` (or `recapture <id>` if the raw came out empty) |
+| `status` says "no status yet" | Wait one loop; if it stays, `logs 100` |
+| `backfill` says another instance holds the lock | Run it without `--dry-run` through the helper: it stops and restarts the service |
+| The monitor says the service stopped | `ps`, then `logs 100` |
 
 ## Development
 

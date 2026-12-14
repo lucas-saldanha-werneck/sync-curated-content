@@ -1,7 +1,7 @@
 {
   "name": "sync-curated-content",
   "version": "1.0.0",
-  "description": "Turns what you save in Raindrop into notes in your Obsidian-style wiki, on your own server, and lets Claude check, retry or undo it.",
+  "description": "Raindrop saves become notes in a Markdown wiki, via a self-hosted service; Claude checks, retries or undoes it.",
   "author": {
     "name": "Lucas Saldanha Werneck",
     "url": "https://github.com/lucas-saldanha-werneck"
@@ -9,5 +9,12 @@
   "homepage": "https://github.com/lucas-saldanha-werneck/sync-curated-content",
   "repository": "https://github.com/lucas-saldanha-werneck/sync-curated-content",
   "license": "MIT",
-  "keywords": ["raindrop", "wiki", "vault", "knowledge-base", "docker", "self-hosted"]
+  "keywords": [
+    "raindrop",
+    "wiki",
+    "vault",
+    "knowledge-base",
+    "docker",
+    "self-hosted"
+  ]
 }
