@@ -1,6 +1,6 @@
 {
   "name": "sync-curated-content",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Raindrop saves become notes in a Markdown wiki, via a self-hosted service; Claude checks, retries or undoes it.",
   "author": {
     "name": "Lucas Saldanha Werneck",

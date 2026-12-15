@@ -48,3 +48,17 @@ def test_data_uri_rejected():
         validate_text("file:///etc/passwd", 600, PAGES)
     with pytest.raises(GrammarError):
         validate_text("obsidian://open", 600, PAGES)
+
+def test_scheme_is_case_insensitive():
+    # uppercase http(s) is still an http(s) URL: bare ones must match the source, other schemes stay rejected
+    with pytest.raises(GrammarError):
+        validate_text("see HTTPS://evil.example/x", 600, PAGES, source_url="https://ok.example/a")
+    with pytest.raises(GrammarError):
+        validate_text("see HTTP://evil.example/x", 600, PAGES, source_url="https://ok.example/a")
+    with pytest.raises(GrammarError):
+        validate_text("[a](HTTP://evil.example/x)", 600, PAGES, source_url="https://ok.example/a")
+    with pytest.raises(GrammarError):
+        validate_text("[a](JavaScript:alert(1))", 600, PAGES)
+    with pytest.raises(GrammarError):
+        validate_text("[a][1]\n[1]: FTP://x.example", 600, PAGES)
+    assert "HTTPS://ok.example/a" in validate_text("[a](HTTPS://ok.example/a)", 600, PAGES, source_url="HTTPS://ok.example/a")
