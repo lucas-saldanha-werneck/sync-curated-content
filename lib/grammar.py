@@ -9,7 +9,7 @@ WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
 MDLINK = re.compile(r"\]\(([^)\s]+)\)")
 REFLINK = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)", re.M)
 BADSCHEME = re.compile(r"\b(javascript|vbscript):|\b(data|file|obsidian):(//|[a-z]+/|[^\s]*base64)", re.I)
-URL = re.compile(r"https?://[^\s)\]]+")
+URL = re.compile(r"https?://[^\s)\]]+", re.I)
 
 def validate_text(s: str, max_len: int, allowed_pages: set[str], source_url: str | None = None) -> str:
     if s is None: raise GrammarError("texto nulo")
@@ -23,10 +23,10 @@ def validate_text(s: str, max_len: int, allowed_pages: set[str], source_url: str
     if s.startswith("---"): raise GrammarError("frontmatter no texto")
     if BADSCHEME.search(s): raise GrammarError("esquema de URI proibido")
     for m in MDLINK.finditer(s):
-        if not m.group(1).startswith("https://"): raise GrammarError(f"link with forbidden scheme: {m.group(1)[:40]}")
+        if not m.group(1).lower().startswith("https://"): raise GrammarError(f"link with forbidden scheme: {m.group(1)[:40]}")
     for m in REFLINK.finditer(s):
         url = m.group(1)
-        if not url.startswith("https://"): raise GrammarError(f"reference link with forbidden scheme: {url[:40]}")
+        if not url.lower().startswith("https://"): raise GrammarError(f"reference link with forbidden scheme: {url[:40]}")
     for u in URL.findall(s):
         if source_url is None or u.rstrip(".,") != source_url: raise GrammarError(f"url fora da fonte: {u[:60]}")
     allowed = {p.lower() for p in allowed_pages}

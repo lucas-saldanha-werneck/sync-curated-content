@@ -2,6 +2,9 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 (2026-12-15)
+- Link filter compares the URL scheme without case: `HTTPS://` and `HTTP://` are now checked like `https://` (a bare uppercase URL no longer slips past the source-URL check). Other schemes stay rejected.
+
 ## 1.0.0 (2026-12-14)
 - Installable as a Claude Code plugin (`sync-curated-content@lucas-tools`): `.claude-plugin/plugin.json`, the skill in `skills/sync-curated-content/`, in English.
 - Everything that belonged to one person's setup is now a config key with a neutral default: `language` (`en` or `pt`), `owner_name`, `hub_pages`, `tags`, `triggers_vocab`, `distill_prompt_path`, `vault_root`, `catalog_page`, `tz`, `types_vocab`. Your values go in `config.local.json` (read on top of `config.json`; `SCC_CONFIG_LOCAL` points elsewhere).
