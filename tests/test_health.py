@@ -68,7 +68,7 @@ def test_files_and_ping(tmp_path):
     j, now = base(tmp_path)
     h = run_checks(j, {}, Config(), now, now, 60.0, now, tmp_path)
     write_health_files(h, tmp_path / "pub", tmp_path / "work")
-    pub = json.loads((tmp_path / "pub/health.json").read_text()); assert pub["ok"] is True and set(pub) == {"ok", "ts"}
+    pub = json.loads((tmp_path / "pub/health.json").read_text()); assert pub["ok"] is True and set(pub) == {"ok", "running", "warning", "ts"}
     pinged = []
     assert ping_uptimerobot("https://hb/x", h, opener=lambda u, timeout=10: pinged.append(u) or type("R", (), {"status": 200})()) and pinged
     h.ok = False; assert not ping_uptimerobot("https://hb/x", h, opener=lambda u, timeout=10: pinged.append(u)) and len(pinged) == 1
@@ -112,3 +112,25 @@ def test_status_signature_ignora_horarios_mas_pega_mudanca_real():
     c = b.replace("| wiki | 126 |", "| wiki | 127 |")
     assert status_signature(a) == status_signature(b)
     assert status_signature(b) != status_signature(c)
+
+
+def _published(h, tmp_path):
+    write_health_files(h, tmp_path / "pub", tmp_path / "work")
+    return (tmp_path / "pub/health.json").read_text()
+
+def test_monitor_keywords_per_state(tmp_path):
+    # the outside monitors look for these exact strings, space included
+    j, now = base(tmp_path)
+    run = lambda disk=60.0, poll=now, auth=now, proxy=None: _published(
+        run_checks(j, {}, Config(), now, poll, disk, auth, tmp_path, proxy=proxy), tmp_path)
+    ok, stop, warn = '"ok": true', '"running": true', '"warning": true'
+    healthy = run(); assert ok in healthy and stop in healthy and warn not in healthy
+    for t in (run(disk=20.0), run(disk=10.1), run(proxy=(False, "timed out"))):
+        assert ok not in t and stop in t and warn in t
+    for t in (run(disk=10.0), run(poll=now - timedelta(minutes=9)), run(auth=None), run(poll=None, disk=15.0)):
+        assert ok not in t and stop not in t and warn not in t
+
+def test_aborted_batches_mean_stopped(tmp_path):
+    j, now = base(tmp_path)
+    for i in range(3): j.finish_run(j.start_run("distill", [i]), "aborted", {"error": "x"})
+    h = run_checks(j, {}, Config(), now, now, 60.0, now, tmp_path); assert not h.running and not h.warning

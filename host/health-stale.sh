@@ -16,7 +16,7 @@ STALE_AFTER=1200
 if [ ! -f "$F" ] || [ $(( $(date +%s) - $(stat -c %Y "$F" 2>/dev/null || stat -f %m "$F") )) -gt "$STALE_AFTER" ]; then
   P="$(dirname "$(dirname "$F")")"
   T="$(mktemp "$P/.sync-raindrop-health.XXXXXX")" || exit 1
-  if printf '{"ok":false,"reason":"stale","ts":"%s"}\n' "$(date -u +%FT%TZ)" > "$T" && chmod 644 "$T" \
+  if printf '{"ok":false,"running":false,"warning":false,"reason":"stale","ts":"%s"}\n' "$(date -u +%FT%TZ)" > "$T" && chmod 644 "$T" \
      && python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$T" "$F"; then
     :
   else
