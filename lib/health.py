@@ -11,6 +11,17 @@ from lib.distill import _preexec_as_app_claude
 @dataclass
 class Health:
     ok: bool; checks: dict; ts: str
+    stopped: bool = False     # the service does not do its job (a check of STOP_CHECKS failed, or the disk is almost full)
+
+    @property
+    def running(self) -> bool: return not self.stopped
+
+    @property
+    def warning(self) -> bool: return self.running and not self.ok     # it works, but something needs a look
+
+# A failed check outside this list is only a warning: the service still works.
+STOP_CHECKS = ("loop_vivo", "auth", "conflitos", "lotes_abortando")
+DISK_WARN_PCT, DISK_STOP_PCT = 20, 10
 
 ABORT_STREAK = 3     # lotes seguidos abortados por exceção = serviço parado com loop vivo (2026-09-30: wiki > MAX_FILES)
 
@@ -58,15 +69,16 @@ def run_checks(journal, records_map, cfg, now, last_poll_ts, disk_free_pct, auth
         except Exception: pass
     c["lotes_abortando"] = (not aborting, f"last {ABORT_STREAK} lotes abortados: {last_err}" if aborting else "ok")
     if proxy is not None: c["proxy"] = proxy
-    c["disco"] = (disk_free_pct > 20, f"{disk_free_pct:.0f}% livre")
+    c["disco"] = (disk_free_pct > DISK_WARN_PCT, f"{disk_free_pct:.0f}% livre")
     pend = sum(1 for k, v in records_map.items() if terminal_state(v) is None)
     c["fila"] = (pend <= cfg.queue_max, f"{pend} pendentes")
-    return Health(ok=all(v[0] for v in c.values()), checks=c, ts=now.isoformat(timespec="seconds"))
+    stopped = any(not c[k][0] for k in STOP_CHECKS) or disk_free_pct <= DISK_STOP_PCT
+    return Health(ok=all(v[0] for v in c.values()), checks=c, ts=now.isoformat(timespec="seconds"), stopped=stopped)
 
 def write_health_files(h: Health, public_dir: Path, work_dir: Path) -> None:
     Path(work_dir).mkdir(parents=True, exist_ok=True); Path(public_dir).mkdir(parents=True, exist_ok=True)
-    (Path(work_dir) / "health.json").write_text(json.dumps({"ok": h.ok, "ts": h.ts, "checks": {k: {"ok": v[0], "info": v[1]} for k, v in h.checks.items()}}, ensure_ascii=False, indent=1))
-    tmp = Path(public_dir) / "health.json.tmp"; tmp.write_text(json.dumps({"ok": h.ok, "ts": h.ts})); os.replace(tmp, Path(public_dir) / "health.json")
+    (Path(work_dir) / "health.json").write_text(json.dumps({"ok": h.ok, "running": h.running, "warning": h.warning, "ts": h.ts, "checks": {k: {"ok": v[0], "info": v[1]} for k, v in h.checks.items()}}, ensure_ascii=False, indent=1))
+    tmp = Path(public_dir) / "health.json.tmp"; tmp.write_text(json.dumps({"ok": h.ok, "running": h.running, "warning": h.warning, "ts": h.ts})); os.replace(tmp, Path(public_dir) / "health.json")
 
 def ping_uptimerobot(url, h: Health, opener=urllib.request.urlopen) -> bool:
     if not url or not h.ok: return False

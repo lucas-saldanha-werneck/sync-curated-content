@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 (2026-12-26)
+- `health.json` tells a stopped service from a warning: new fields `running` and `warning` (`ok` did not change). A disk with 20% free or less, a dead proxy, a long queue or an old pending item is a warning. No heartbeat, expired auth, aborted batches, an open conflict or a disk with 10% free or less means stopped.
+- The container healthcheck follows `running`: a warning does not make the container unhealthy.
+
 ## 1.0.1 (2026-12-15)
 - Link filter compares the URL scheme without case: `HTTPS://` and `HTTP://` are now checked like `https://` (a bare uppercase URL no longer slips past the source-URL check). Other schemes stay rejected.
 

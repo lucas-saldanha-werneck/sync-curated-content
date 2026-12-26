@@ -39,6 +39,8 @@ Raindrop ──► capture (article / video / post) ──► raw/curated/…md 
 The service runs in one Docker container on a Linux server, in a loop. Fetching runs as a separate user that gets
 only the one key it needs; Claude runs as a third user that only sees a copy of the pages it may change; the container can not reach
 private networks. A `health.json` file is published so an outside monitor can tell you when it stops.
+Use one keyword monitor per state: alert when `"running": true` is missing (the service stopped), and alert when
+`"warning": true` is present (it works, but the disk, the proxy or the queue needs a look).
 
 ## Requirements
 
