@@ -139,7 +139,9 @@ class App:
             self.proxy_state = (self.now(), proxy_probe(self.proxy_url))       # 1 sonda a cada 10 min, não a cada ciclo
         free = shutil.disk_usage(self.work).free / shutil.disk_usage(self.work).total * 100
         h = run_checks(self.journal, recs, cfg, self.now(), self.last_poll, free, self.auth_ok, self.work,
-                       heartbeat_ts=self.heartbeat, proxy=self.proxy_state[1] if self.proxy_state else None)
+                       heartbeat_ts=self.heartbeat, proxy=self.proxy_state[1] if self.proxy_state else None,
+                       disk_warned=getattr(self, "disk_warned", False))
+        self.disk_warned = not h.checks["disco"][0]
         write_health_files(h, self.public_dir, self.work); ping_uptimerobot(cfg.uptimerobot_url, h)
         md = status_md(self.journal, recs, cfg, h, self.journal.count_groq_seconds_today(cfg.tz))
         (self.work / "status.md").write_text(md, encoding="utf-8")

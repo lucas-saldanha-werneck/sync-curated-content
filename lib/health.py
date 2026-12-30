@@ -21,7 +21,8 @@ class Health:
 
 # A failed check outside this list is only a warning: the service still works.
 STOP_CHECKS = ("loop_vivo", "auth", "conflitos", "lotes_abortando")
-DISK_WARN_PCT, DISK_STOP_PCT = 20, 10
+DISK_WARN_PCT, DISK_STOP_PCT = 15, 10
+DISK_CLEAR_PCT = 18  # once on, the disk warning goes off only above this: a disk that hovers around one limit sent an e-mail per swing
 
 ABORT_STREAK = 3     # lotes seguidos abortados por exceção = serviço parado com loop vivo (2026-09-30: wiki > MAX_FILES)
 
@@ -37,7 +38,7 @@ def proxy_probe(proxy_url: str, open_with=None, url: str = "https://www.youtube.
         return False, f"{type(e).__name__}: {e}"[:200]
 
 def run_checks(journal, records_map, cfg, now, last_poll_ts, disk_free_pct, auth_ok_ts, work_dir,
-               heartbeat_ts=None, proxy=None) -> "Health":
+               heartbeat_ts=None, proxy=None, disk_warned=False) -> "Health":
     c = {}
     # "vivo" = o loop deu sinal, não necessariamente um poll novo: em backfill sustentado o ciclo passa
     # horas dentro dos lotes sem voltar a ler o Raindrop, e o monitor alarmava à toa (2026-09-12).
@@ -69,7 +70,7 @@ def run_checks(journal, records_map, cfg, now, last_poll_ts, disk_free_pct, auth
         except Exception: pass
     c["lotes_abortando"] = (not aborting, f"last {ABORT_STREAK} lotes abortados: {last_err}" if aborting else "ok")
     if proxy is not None: c["proxy"] = proxy
-    c["disco"] = (disk_free_pct > DISK_WARN_PCT, f"{disk_free_pct:.0f}% livre")
+    c["disco"] = (disk_free_pct > (DISK_CLEAR_PCT if disk_warned else DISK_WARN_PCT), f"{disk_free_pct:.0f}% livre")
     pend = sum(1 for k, v in records_map.items() if terminal_state(v) is None)
     c["fila"] = (pend <= cfg.queue_max, f"{pend} pendentes")
     stopped = any(not c[k][0] for k in STOP_CHECKS) or disk_free_pct <= DISK_STOP_PCT
