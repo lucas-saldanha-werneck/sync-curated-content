@@ -125,7 +125,7 @@ def test_monitor_keywords_per_state(tmp_path):
         run_checks(j, {}, Config(), now, poll, disk, auth, tmp_path, proxy=proxy), tmp_path)
     ok, stop, warn = '"ok": true', '"running": true', '"warning": true'
     healthy = run(); assert ok in healthy and stop in healthy and warn not in healthy
-    for t in (run(disk=20.0), run(disk=10.1), run(proxy=(False, "timed out"))):
+    for t in (run(disk=15.0), run(disk=10.1), run(proxy=(False, "timed out"))):
         assert ok not in t and stop in t and warn in t
     for t in (run(disk=10.0), run(poll=now - timedelta(minutes=9)), run(auth=None), run(poll=None, disk=15.0)):
         assert ok not in t and stop not in t and warn not in t
@@ -134,3 +134,13 @@ def test_aborted_batches_mean_stopped(tmp_path):
     j, now = base(tmp_path)
     for i in range(3): j.finish_run(j.start_run("distill", [i]), "aborted", {"error": "x"})
     h = run_checks(j, {}, Config(), now, now, 60.0, now, tmp_path); assert not h.running and not h.warning
+
+
+def test_disk_warning_does_not_flap(tmp_path):
+    j, now = base(tmp_path)
+    def disk_ok(free, warned):
+        return run_checks(j, {}, Config(), now, now, free, now, tmp_path, disk_warned=warned).checks["disco"][0]
+    assert disk_ok(19.9, False) and disk_ok(15.5, False)
+    assert not disk_ok(15.0, False)
+    assert not disk_ok(16.0, True) and not disk_ok(18.0, True)   # still on until clearly above the limit
+    assert disk_ok(18.5, True)
